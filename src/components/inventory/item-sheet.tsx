@@ -1,0 +1,99 @@
+import { TriangleAlert } from 'lucide-react';
+import { ITEM_TYPES, MOVEMENT_TYPES, unitFor, type InventoryItem, type InventoryMovement } from '@shared/inventory';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useFetch } from '@/hooks/useFetch';
+import { formatDate } from '@/lib/format';
+import { formatQuantity, StockBadge } from './quantity';
+
+interface Props {
+  item: InventoryItem | undefined;
+  onClose: () => void;
+  onMove: (id: number) => void;
+  onEdit: (id: number) => void;
+}
+
+/** Detalle de un ítem con su historial de movimientos. */
+export function ItemSheet({ item, onClose, onMove, onEdit }: Props) {
+  return (
+    <Sheet open={!!item} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+        {item && (
+          <>
+            <SheetHeader className="pr-12">
+              <SheetTitle>{item.name}</SheetTitle>
+              <SheetDescription>{[ITEM_TYPES[item.type], item.category, item.location].filter(Boolean).join(' · ')}</SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-wrap items-center justify-between gap-4 px-4">
+              <div>
+                <p className="flex items-center gap-2 text-2xl font-semibold tabular-nums">
+                  {formatQuantity(item.stock)} <span className="text-sm font-normal text-muted-foreground">{unitFor(item.stock, item.unit)}</span>
+                  <StockBadge item={item} />
+                </p>
+                {item.minStock > 0 && <p className="text-sm text-muted-foreground">Mínimo: {formatQuantity(item.minStock)}</p>}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => onEdit(item.id)}>Editar</Button>
+                <Button onClick={() => onMove(item.id)}>Registrar movimiento</Button>
+              </div>
+            </div>
+            {/* La clave cambia con el stock: al registrar un movimiento se vuelve a pedir el historial. */}
+            <Movements key={`${item.id}:${item.stock}`} itemId={item.id} />
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Movements({ itemId }: { itemId: number }) {
+  const { data, error } = useFetch<InventoryMovement[]>(`/inventory/${itemId}/movements`);
+
+  if (error) {
+    return (
+      <Alert variant="destructive" className="mx-4 w-auto">
+        <TriangleAlert />
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (!data) return <Skeleton className="mx-4 h-40" />;
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Fecha</TableHead>
+            <TableHead>Movimiento</TableHead>
+            <TableHead className="text-right">Cantidad</TableHead>
+            <TableHead className="text-right">Stock</TableHead>
+            <TableHead>Detalle</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((movement) => (
+            <TableRow key={movement.id}>
+              <TableCell className="text-muted-foreground">{formatDate(movement.createdAt)}</TableCell>
+              <TableCell><Badge variant={movement.type === 'in' ? 'success' : 'secondary'}>{MOVEMENT_TYPES[movement.type]}</Badge></TableCell>
+              <TableCell className="text-right tabular-nums">{movement.type === 'in' ? '+' : '−'}{formatQuantity(movement.quantity)}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatQuantity(movement.stockAfter)}</TableCell>
+              <TableCell className="min-w-32 whitespace-normal">
+                {movement.note || '—'}
+                <span className="block text-xs text-muted-foreground">{movement.username}</span>
+              </TableCell>
+            </TableRow>
+          ))}
+          {data.length === 0 && (
+            <TableRow>
+              <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">Todavía no hay movimientos.</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+coverage/
+.vscode/
+.idea/
+/data/uploads/
+database.sqlite*
+*.tsbuildinfo
+# Prueba original con credenciales escritas: su lógica está en server/services/smartway.ts
+/data.ts
+/data.sh

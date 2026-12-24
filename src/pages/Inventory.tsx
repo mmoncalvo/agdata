@@ -1,0 +1,69 @@
+import { useState } from 'react';
+import { Package, Plus, TriangleAlert } from 'lucide-react';
+import type { InventoryItem } from '@shared/inventory';
+import { InventoryTable } from '@/components/inventory/inventory-table';
+import { ItemDialog } from '@/components/inventory/item-dialog';
+import { ItemSheet } from '@/components/inventory/item-sheet';
+import { MovementDialog } from '@/components/inventory/movement-dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useFetch } from '@/hooks/useFetch';
+
+/** Inventario de insumos y repuestos: listado, alta y edición, y movimientos de stock. */
+export default function Inventory() {
+  const { data: items, setData, error, reload } = useFetch<InventoryItem[]>('/inventory');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [movingId, setMovingId] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const find = (id: number | null) => items?.find((item) => item.id === id);
+
+  const onSaved = (saved: InventoryItem) =>
+    setData((current) => {
+      const others = (current ?? []).filter((item) => item.id !== saved.id);
+      return [...others, saved].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+    });
+
+  return (
+    <div className="space-y-6">
+      <title>Inventario · Agdata</title>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Inventario</h1>
+          <p className="text-sm text-muted-foreground">Insumos y repuestos de la empresa.</p>
+        </div>
+        <Button onClick={() => setEditing('new')} disabled={!items}><Plus /> Nuevo ítem</Button>
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertTitle>No se pudo cargar el inventario</AlertTitle>
+          <AlertDescription>
+            {error}
+            <Button variant="outline" size="sm" className="mt-2" onClick={reload}>Reintentar</Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {!items && !error && <Skeleton className="h-64 w-full" />}
+      {items?.length === 0 && (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><Package /></EmptyMedia>
+            <EmptyTitle>Todavía no hay ítems</EmptyTitle>
+            <EmptyDescription>Cargá el primer insumo o repuesto con su stock actual.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={() => setEditing('new')}><Plus /> Nuevo ítem</Button>
+          </EmptyContent>
+        </Empty>
+      )}
+      {!!items?.length && <InventoryTable items={items} onSelect={setSelectedId} onMove={setMovingId} onEdit={setEditing} />}
+
+      <ItemSheet item={find(selectedId)} onClose={() => setSelectedId(null)} onMove={setMovingId} onEdit={setEditing} />
+      <MovementDialog item={find(movingId)} onClose={() => setMovingId(null)} onSaved={onSaved} />
+      <ItemDialog target={editing === 'new' ? 'new' : (find(editing) ?? null)} items={items ?? []} onClose={() => setEditing(null)} onSaved={onSaved} />
+    </div>
+  );
+}
