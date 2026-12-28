@@ -14,7 +14,6 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   config.database = sqlite;
   config.adminPassword = '';
-  config.seedDemoInventory = false;
   await initDb({ reset: true });
 });
 
@@ -36,7 +35,8 @@ describe('seedIfEmpty', () => {
     config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
     await seedIfEmpty();
     expect(await User.count()).toBe(0);
-    expect(await InventoryItem.count()).toBe(0);
+    // El inventario de ejemplo no depende del motor (acá las consultas siguen yendo a SQLite).
+    expect(await InventoryItem.count()).toBeGreaterThan(80);
 
     config.adminPassword = 'admin';
     await expect(seedIfEmpty()).rejects.toThrow('al menos');
@@ -71,19 +71,6 @@ describe('seedIfEmpty', () => {
 
     await seedIfEmpty();
     expect([await InventoryItem.count(), await InventoryMovement.count()]).toEqual([items.length, movements]);
-  });
-
-  it('skips the demo inventory when the dialect is Postgres, unless asked to (queries still run on SQLite)', async () => {
-    config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
-    await seedIfEmpty();
-    expect(await InventoryItem.count()).toBe(0);
-
-    config.seedDemoInventory = true;
-    await seedIfEmpty();
-    const items = await InventoryItem.count();
-    expect(items).toBeGreaterThan(80);
-    await seedIfEmpty();
-    expect(await InventoryItem.count()).toBe(items);
   });
 
   it('keeps going when another instance loads the demo inventory first', async () => {

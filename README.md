@@ -79,7 +79,7 @@ Las reglas de los formularios, las unidades y las categorías sugeridas están e
 
 Al arrancar con una base sin cuentas, el servidor crea el usuario `admin`. En SQLite la contraseña es `admin`, solo para desarrollo y demo. En Postgres sale de `ADMIN_PASSWORD`; si falta, no se crea y hay que usar `npm run user`.
 
-En SQLite, si el inventario está vacío, también carga insumos y repuestos de ejemplo con sus movimientos (`server/services/seedInventory.ts`). Si ya hay algún ítem no agrega nada. En Postgres (por ejemplo, en Render) solo se cargan con la variable de entorno `SEED_DEMO_INVENTORY=true`: hay que definirla y volver a desplegar. Los ítems no se pueden borrar desde la web, así que conviene usarla solo en una demo.
+Si el inventario está vacío, también carga insumos y repuestos de ejemplo con sus movimientos (`server/services/seedInventory.ts`). Funciona igual en SQLite y en Postgres. Si ya hay algún ítem no agrega nada.
 
 ## Login
 
