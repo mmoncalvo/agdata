@@ -35,7 +35,8 @@ describe('seedIfEmpty', () => {
     config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
     await seedIfEmpty();
     expect(await User.count()).toBe(0);
-    expect(await InventoryItem.count()).toBe(0);
+    // El inventario de ejemplo no depende del motor (acá las consultas siguen yendo a SQLite).
+    expect(await InventoryItem.count()).toBeGreaterThan(80);
 
     config.adminPassword = 'admin';
     await expect(seedIfEmpty()).rejects.toThrow('al menos');
@@ -70,6 +71,14 @@ describe('seedIfEmpty', () => {
 
     await seedIfEmpty();
     expect([await InventoryItem.count(), await InventoryMovement.count()]).toEqual([items.length, movements]);
+  });
+
+  it('keeps going when another instance loads the demo inventory first', async () => {
+    await seedIfEmpty();
+    const items = await InventoryItem.count();
+    vi.spyOn(InventoryItem, 'count').mockResolvedValueOnce(0 as never);
+    await seedIfEmpty();
+    expect(await InventoryItem.count()).toBe(items);
   });
 
   it('keeps an inventory that already has items', async () => {
