@@ -14,6 +14,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   config.database = sqlite;
   config.adminPassword = '';
+  config.seedDemoInventory = false;
   await initDb({ reset: true });
 });
 
@@ -70,6 +71,19 @@ describe('seedIfEmpty', () => {
 
     await seedIfEmpty();
     expect([await InventoryItem.count(), await InventoryMovement.count()]).toEqual([items.length, movements]);
+  });
+
+  it('loads the demo inventory on Postgres only when asked to', async () => {
+    config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
+    await seedIfEmpty();
+    expect(await InventoryItem.count()).toBe(0);
+
+    config.seedDemoInventory = true;
+    await seedIfEmpty();
+    const items = await InventoryItem.count();
+    expect(items).toBeGreaterThan(80);
+    await seedIfEmpty();
+    expect(await InventoryItem.count()).toBe(items);
   });
 
   it('keeps an inventory that already has items', async () => {

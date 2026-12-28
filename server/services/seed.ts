@@ -1,6 +1,7 @@
 // Datos iniciales. Usuario de una base sin cuentas: admin / admin en SQLite (desarrollo y demo). En Postgres la
 // contraseña sale de ADMIN_PASSWORD: nunca una conocida en un sitio publicado.
-// Inventario de ejemplo: solo en SQLite, para no mezclar datos inventados con los reales.
+// Inventario de ejemplo: en SQLite siempre; en Postgres solo con SEED_DEMO_INVENTORY=true, para no mezclar datos
+// inventados con los reales sin querer.
 import { config } from '../config.js';
 import { User } from '../models/index.js';
 import { seedInventoryIfEmpty } from './seedInventory.js';
@@ -12,7 +13,7 @@ const DEMO_PASSWORD = 'admin';
 /** Carga los datos iniciales que falten. Cada parte se carga solo si su tabla está vacía. */
 export async function seedIfEmpty() {
   await seedUser();
-  if (config.database.dialect !== 'sqlite') return;
+  if (config.database.dialect !== 'sqlite' && !config.seedDemoInventory) return;
   const items = await seedInventoryIfEmpty(USERNAME);
   if (items) console.log(`[seed] Inventory created: ${items} demo items`);
 }

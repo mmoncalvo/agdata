@@ -44,6 +44,8 @@ export const config = {
   jwtSecret: jwtSecret || 'dev-secret-cambiar',
   /** Contraseña del usuario admin que se crea en una base sin cuentas. Sin ella: admin en SQLite, ninguno en Postgres. */
   adminPassword: process.env.ADMIN_PASSWORD ?? '',
+  /** Carga el inventario de ejemplo también en Postgres, si está vacío. En SQLite se carga siempre. */
+  seedDemoInventory: process.env.SEED_DEMO_INVENTORY?.trim().toLowerCase() === 'true',
   /**
    * Ingresos fallidos cada 15 minutos: por IP, por usuario desde una misma IP y por usuario en total (ataque
    * desde muchas IP), este más alto para que nadie pueda dejar afuera a otro con pocos intentos.
