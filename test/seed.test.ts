@@ -18,11 +18,27 @@ beforeEach(async () => {
 });
 
 describe('seedIfEmpty', () => {
-  it('creates admin / admin on an empty SQLite database, only once', async () => {
+  it('creates admin / admin and the demo operators on an empty SQLite database, only once', async () => {
     await seedIfEmpty();
     await seedIfEmpty();
-    expect(await User.count()).toBe(1);
-    expect(await checkCredentials('admin', 'admin')).not.toBeNull();
+    expect(await User.count()).toBe(4);
+    expect((await checkCredentials('admin', 'admin'))?.role).toBe('admin');
+    for (const name of ['red', 'green', 'blue']) expect((await checkCredentials(name, `${name}123`))?.role).toBe('operator');
+  });
+
+  it('adds the demo operators next to an existing admin, without touching an account that uses one of their names', async () => {
+    await saveUser('jefa', 'una clave larga', { role: 'admin' });
+    await saveUser('red', 'otra clave larga', { role: 'admin' });
+    await seedIfEmpty();
+    expect((await checkCredentials('red', 'otra clave larga'))?.role).toBe('admin');
+    expect((await User.findAll({ order: [['username', 'ASC']] })).map((user) => user.username)).toEqual(['blue', 'green', 'jefa', 'red']);
+  });
+
+  it('does not bring back a deleted demo operator while others remain', async () => {
+    await seedIfEmpty();
+    await User.destroy({ where: { username: 'red' } });
+    await seedIfEmpty();
+    expect(await User.count({ where: { username: 'red' } })).toBe(0);
   });
 
   it('does nothing when there are users', async () => {
@@ -43,7 +59,8 @@ describe('seedIfEmpty', () => {
 
     config.adminPassword = 'una clave larga';
     await seedIfEmpty();
-    expect(await checkCredentials('admin', 'una clave larga')).not.toBeNull();
+    expect((await checkCredentials('admin', 'una clave larga'))?.role).toBe('admin');
+    expect(await User.count()).toBe(1);
   });
 
   it('loads the demo inventory once, with valid items and a history that adds up', async () => {

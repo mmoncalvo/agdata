@@ -14,7 +14,8 @@ interface Props {
   item: InventoryItem | undefined;
   onClose: () => void;
   onMove: (id: number) => void;
-  onEdit: (id: number) => void;
+  /** Sin definir si la cuenta no puede editar ítems. */
+  onEdit?: (id: number) => void;
 }
 
 /** Detalle de un ítem con su historial de movimientos. */
@@ -37,7 +38,7 @@ export function ItemSheet({ item, onClose, onMove, onEdit }: Props) {
                 {item.minStock > 0 && <p className="text-sm text-muted-foreground">Mínimo: {formatQuantity(item.minStock)}</p>}
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => onEdit(item.id)}>Editar</Button>
+                {onEdit && <Button variant="outline" onClick={() => onEdit(item.id)}>Editar</Button>}
                 <Button onClick={() => onMove(item.id)}>Registrar movimiento</Button>
               </div>
             </div>
@@ -71,6 +72,7 @@ function Movements({ itemId }: { itemId: number }) {
             <TableHead>Movimiento</TableHead>
             <TableHead className="text-right">Cantidad</TableHead>
             <TableHead className="text-right">Stock</TableHead>
+            <TableHead>Usuario</TableHead>
             <TableHead>Detalle</TableHead>
           </TableRow>
         </TableHeader>
@@ -81,15 +83,13 @@ function Movements({ itemId }: { itemId: number }) {
               <TableCell><Badge variant={movement.type === 'in' ? 'success' : 'secondary'}>{MOVEMENT_TYPES[movement.type]}</Badge></TableCell>
               <TableCell className="text-right tabular-nums">{movement.type === 'in' ? '+' : '−'}{formatQuantity(movement.quantity)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatQuantity(movement.stockAfter)}</TableCell>
-              <TableCell className="min-w-32 whitespace-normal">
-                {movement.note || '—'}
-                <span className="block text-xs text-muted-foreground">{movement.username}</span>
-              </TableCell>
+              <TableCell className="font-medium">{movement.username}</TableCell>
+              <TableCell className="min-w-32 whitespace-normal">{movement.note || '—'}</TableCell>
             </TableRow>
           ))}
           {data.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">Todavía no hay movimientos.</TableCell>
+              <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Todavía no hay movimientos.</TableCell>
             </TableRow>
           )}
         </TableBody>

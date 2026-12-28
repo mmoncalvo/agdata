@@ -1,5 +1,6 @@
 // Cuentas: no hay registro abierto, se manejan desde la terminal con `npm run user`.
 import bcrypt from 'bcryptjs';
+import type { Role } from '../../shared/roles.js';
 import { User } from '../models/index.js';
 
 export const BCRYPT_COST = 12;
@@ -9,8 +10,8 @@ const DUMMY_HASH = '$2b$12$tIw4EXiHObqO9ms/NAFp.OHqH4MmJT5hwu7RKQTRW2G7QS3lm/IhC
 
 export const normalizeUsername = (username: string) => username.trim().toLowerCase();
 
-/** Crea la cuenta o, si ya existe, le cambia la contraseña y cierra sus sesiones. */
-export async function saveUser(name: string, password: string, { allowWeakPassword = false } = {}): Promise<'created' | 'updated'> {
+/** Crea la cuenta (operador si no se indica el rol) o, si ya existe, le cambia la contraseña, y el rol si se indica, y cierra sus sesiones. */
+export async function saveUser(name: string, password: string, { allowWeakPassword = false, role }: { allowWeakPassword?: boolean; role?: Role } = {}): Promise<'created' | 'updated'> {
   const username = normalizeUsername(name);
   if (!/^[a-z0-9._@-]{1,100}$/.test(username)) throw new Error('El usuario solo puede tener letras sin tilde, números y los signos . _ @ -');
   if (!allowWeakPassword && password.length < MIN_PASSWORD_LENGTH) throw new Error(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`);
@@ -20,10 +21,10 @@ export async function saveUser(name: string, password: string, { allowWeakPasswo
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   const user = await User.findOne({ where: { username } });
   if (!user) {
-    await User.create({ username, passwordHash });
+    await User.create({ username, passwordHash, ...(role && { role }) });
     return 'created';
   }
-  await user.update({ passwordHash, tokenVersion: user.tokenVersion + 1 });
+  await user.update({ passwordHash, ...(role && { role }), tokenVersion: user.tokenVersion + 1 });
   return 'updated';
 }
 

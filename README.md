@@ -10,7 +10,7 @@ cp .env.example .env   # y completar SMARTWAY_USERNAME y SMARTWAY_PASSWORD
 npm run dev
 ```
 
-La vista queda en http://localhost:3000/vehicles y pide iniciar sesión: usuario `admin`, contraseña `admin`.
+La vista queda en http://localhost:3000/vehicles y pide iniciar sesión: usuario `admin`, contraseña `admin`. También hay tres operadores de ejemplo: `red` / `red123`, `green` / `green123` y `blue` / `blue123`.
 
 ## Comandos
 
@@ -19,10 +19,11 @@ La vista queda en http://localhost:3000/vehicles y pide iniciar sesión: usuario
 | `npm run dev` | Servidor de desarrollo (API + web en el mismo puerto) |
 | `npm run build` | Build de producción en `dist/` |
 | `npm start` | Servidor de producción (requiere `DATABASE_URL` de Postgres, `JWT_SECRET`, `SMARTWAY_USERNAME` y `SMARTWAY_PASSWORD`) |
-| `npm run user -- set <usuario>` | Crea una cuenta o le cambia la contraseña |
+| `npm run user -- set <usuario> [rol]` | Crea una cuenta (`operator` si no se indica el rol) o le cambia la contraseña |
+| `npm run user -- role <usuario> <rol>` | Cambia el rol: `admin` u `operator` |
 | `npm run user -- delete <usuario>` | Elimina una cuenta |
-| `npm run user -- list` | Muestra las cuentas |
-| `npm run db:seed` | Reinicia la base local: **borra todos los datos** y carga admin / admin y el inventario de ejemplo (solo SQLite) |
+| `npm run user -- list` | Muestra las cuentas y sus roles |
+| `npm run db:seed` | Reinicia la base local: **borra todos los datos** y carga los usuarios y el inventario de ejemplo (solo SQLite) |
 | `npm run lint` | Chequeo de tipos |
 | `npm test` | Tests |
 
@@ -63,13 +64,13 @@ test/              Tests
 
 `/inventario` lista los insumos y repuestos. Cada ítem pertenece a un solo depósito: el mismo producto en dos depósitos son dos ítems.
 
-El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. Los movimientos no se editan ni se borran; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza.
+El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza.
 
 | Ruta | Qué hace |
 | --- | --- |
 | `GET /api/inventory` | Todos los ítems con su stock |
-| `POST /api/inventory` | Crea un ítem; `initialStock` queda como primera entrada |
-| `PUT /api/inventory/:id` | Edita los datos del ítem, no el stock |
+| `POST /api/inventory` | Crea un ítem (solo administradores); `initialStock` queda como primera entrada |
+| `PUT /api/inventory/:id` | Edita los datos del ítem, no el stock (solo administradores) |
 | `GET /api/inventory/:id/movements` | Historial, del más nuevo al más viejo |
 | `POST /api/inventory/:id/movements` | Registra una entrada (`in`) o salida (`out`) y ajusta el stock |
 
@@ -77,12 +78,21 @@ Las reglas de los formularios, las unidades y las categorías sugeridas están e
 
 ## Datos iniciales (seed)
 
-Al arrancar con una base sin cuentas, el servidor crea el usuario `admin`. En SQLite la contraseña es `admin`, solo para desarrollo y demo. En Postgres sale de `ADMIN_PASSWORD`; si falta, no se crea y hay que usar `npm run user`.
+Al arrancar con una base sin cuentas, el servidor crea el usuario `admin`. En SQLite la contraseña es `admin`, solo para desarrollo y demo. En Postgres sale de `ADMIN_PASSWORD`; si falta, no se crea y hay que usar `npm run user -- set admin admin`.
+
+En SQLite, si no hay ningún operador, también crea `red`, `green` y `blue`, con el color más `123` como contraseña. En Postgres no: el repositorio es público y cualquiera podría entrar con ellas.
 
 Si el inventario está vacío, también carga insumos y repuestos de ejemplo con sus movimientos (`server/services/seedInventory.ts`). Funciona igual en SQLite y en Postgres. Si ya hay algún ítem no agrega nada.
 
 ## Login
 
-Solo quien tiene cuenta puede ver `/vehicles` y consultar `/api/smartway`. No hay registro abierto ni roles: las cuentas se crean desde la terminal con `npm run user`, que usa la misma base que el servidor (en producción, la de `DATABASE_URL`).
+Solo quien tiene cuenta puede ver `/vehicles` y consultar `/api/smartway`. No hay registro abierto: las cuentas se crean desde la terminal con `npm run user`, que usa la misma base que el servidor (en producción, la de `DATABASE_URL`).
+
+| Rol | Qué puede hacer |
+| --- | --- |
+| `admin` (Administrador) | Todo, incluido crear y editar ítems del inventario |
+| `operator` (Operador) | Ver los vehículos y el inventario, y registrar entradas y salidas |
+
+Los roles están en `shared/roles.ts` y los hace cumplir el servidor. Las cuentas creadas antes de que existieran los roles quedan como administradores.
 
 La sesión vence a los 7 días sin uso. Cambiar la contraseña, eliminar la cuenta o cerrar sesión invalida todas las sesiones de ese usuario. Tras 10 intentos fallidos seguidos, ese usuario espera 15 minutos.

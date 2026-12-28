@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseQuantity, stockStatus, unitFor } from '../shared/inventory.js';
+import type { Role } from '../shared/roles.js';
 import { createApp } from '../server/app.js';
 import { initDb } from '../server/db.js';
 import { signToken } from '../server/middleware/requireAuth.js';
@@ -8,6 +9,13 @@ import { InventoryMovement, User } from '../server/models/index.js';
 
 const app = createApp();
 let token: string;
+
+/** Las peticiones que siguen las hace esta cuenta nueva. */
+async function logInAs(username: string, role: Role) {
+  const user = await User.create({ username, role, passwordHash: 'unused' });
+  token = signToken(user);
+  return user;
+}
 
 const send = (method: 'get' | 'post' | 'put', path = '', body?: object) =>
   request(app)[method](`/api/inventory${path}`).set('Authorization', `Bearer ${token}`).send(body);
@@ -18,7 +26,7 @@ const move = (id: number, type: string, quantity: unknown, note = '') => send('p
 
 beforeEach(async () => {
   await initDb({ reset: true });
-  token = signToken(await User.create({ username: 'ana', passwordHash: 'unused' }));
+  await logInAs('ana', 'admin');
 });
 
 describe('inventory', () => {
@@ -92,6 +100,37 @@ describe('inventory', () => {
     expect(statuses.sort()).toEqual([201, 201, 201, 201, 201, 409, 409, 409]);
     expect((await send('get')).body.data[0].stock).toBe(0);
     expect(await InventoryMovement.count({ where: { itemId: id } })).toBe(6);
+  });
+});
+
+describe('inventory roles', () => {
+  it('lets an operator see the stock and register movements, but not create or edit items', async () => {
+    const { id } = await create({ initialStock: 10 });
+    const red = await logInAs('red', 'operator');
+    expect((await send('get')).body.data).toHaveLength(1);
+    expect((await move(id, 'in', 5)).status).toBe(201);
+    expect((await move(id, 'out', 3)).body.data).toMatchObject({ item: { stock: 12 }, movement: { username: 'red' } });
+    expect(await InventoryMovement.count({ where: { userId: red.id } })).toBe(2);
+
+    expect((await send('post', '', { ...oil, name: 'Otro' })).status).toBe(403);
+    expect((await send('put', `/${id}`, { ...oil, minStock: 1 })).status).toBe(403);
+    expect((await send('get')).body.data).toMatchObject([{ minStock: 20, stock: 12 }]);
+  });
+
+  it('keeps each movement linked to its account after a rename, and its name after a deletion', async () => {
+    const { id } = await create();
+    const red = await logInAs('red', 'operator');
+    // Un usuario enviado en el pedido se ignora: vale el de la sesión.
+    await send('post', `/${id}/movements`, { type: 'in', quantity: 1, note: '', username: 'ana', userId: 'x' });
+    const names = async () => (await send('get', `/${id}/movements`)).body.data.map((m: { username: string }) => m.username);
+    expect(await names()).toEqual(['red']);
+
+    await red.update({ username: 'rojo' });
+    expect(await names()).toEqual(['rojo']);
+
+    await logInAs('blue', 'operator');
+    await red.destroy();
+    expect(await names()).toEqual(['red']);
   });
 });
 

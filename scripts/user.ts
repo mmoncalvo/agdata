@@ -1,14 +1,18 @@
 // Maneja las cuentas desde la terminal. Usa la misma base que el servidor (DATABASE_URL o SQLite).
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
+import { isRole, ROLES } from '../shared/roles.js';
 import { initDb, sequelize } from '../server/db.js';
 import { User } from '../server/models/index.js';
 import { normalizeUsername, saveUser } from '../server/services/users.js';
 
 const USAGE = `Uso:
-  npm run user -- set <usuario>      Crea la cuenta o le cambia la contraseña
-  npm run user -- delete <usuario>   Elimina la cuenta
-  npm run user -- list               Muestra las cuentas`;
+  npm run user -- set <usuario> [rol]   Crea la cuenta (operator si no se indica el rol) o le cambia la contraseña
+  npm run user -- role <usuario> <rol>  Le cambia el rol
+  npm run user -- delete <usuario>      Elimina la cuenta
+  npm run user -- list                  Muestra las cuentas
+
+Roles: ${Object.entries(ROLES).map(([role, label]) => `${role} (${label})`).join(', ')}`;
 
 /** Pide la contraseña sin mostrarla. */
 async function askPassword(): Promise<string> {
@@ -26,20 +30,25 @@ async function askPassword(): Promise<string> {
 }
 
 async function main() {
-  const [command, username] = process.argv.slice(2);
-  if (command !== 'list' && !((command === 'set' || command === 'delete') && username)) throw new Error(USAGE);
+  const [command, username, role] = process.argv.slice(2);
+  if (command !== 'list' && !(['set', 'role', 'delete'].includes(command) && username)) throw new Error(USAGE);
+  if ((role !== undefined || command === 'role') && !isRole(role)) throw new Error(USAGE);
   await initDb();
 
   if (command === 'set') {
-    const result = await saveUser(username, await askPassword());
+    const result = await saveUser(username, await askPassword(), { role });
     console.log(result === 'created' ? 'Cuenta creada.' : 'Contraseña cambiada; se cerraron sus sesiones.');
+  } else if (command === 'role') {
+    const [updated] = await User.update({ role }, { where: { username: normalizeUsername(username) } });
+    if (!updated) throw new Error('No existe esa cuenta.');
+    console.log('Rol cambiado.');
   } else if (command === 'delete') {
     const deleted = await User.destroy({ where: { username: normalizeUsername(username) } });
     if (!deleted) throw new Error('No existe esa cuenta.');
     console.log('Cuenta eliminada.');
   } else {
     const users = await User.findAll({ order: [['username', 'ASC']] });
-    console.log(users.map((user) => user.username).join('\n') || 'Todavía no hay cuentas.');
+    console.log(users.map((user) => `${user.username} (${ROLES[user.role]})`).join('\n') || 'Todavía no hay cuentas.');
   }
 }
 

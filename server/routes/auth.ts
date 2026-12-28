@@ -21,7 +21,7 @@ authRoutes.use((_req, res, next) => {
 function startSession(res: Response, user: User): Session {
   const token = signToken(user);
   setStreamCookie(res, token);
-  return { token, user: { id: user.id, username: user.username } };
+  return { token, user: { id: user.id, username: user.username, role: user.role } };
 }
 
 const limit = { windowMs: 15 * 60 * 1000, message: 'Demasiados intentos. Probá de nuevo en 15 minutos.' };

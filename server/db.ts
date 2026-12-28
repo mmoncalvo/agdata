@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Sequelize } from 'sequelize-typescript';
+import { DataType, Sequelize } from 'sequelize-typescript';
 import { config } from './config.js';
 import { models } from './models/index.js';
 
@@ -17,8 +17,32 @@ export const sequelize =
       })
     : new Sequelize({ dialect: 'sqlite', storage: db.storage, logging: false, models, define: { underscored: true } });
 
-/** Crea las tablas que falten. No modifica las que ya existen. */
+/** Crea las tablas que falten y agrega a las que ya existen las columnas nuevas, sin perder datos. */
 export async function initDb(opts: { reset?: boolean } = {}) {
   await sequelize.authenticate();
+  if (!opts.reset) await addMissingColumns();
   await sequelize.sync({ force: opts.reset ?? false });
+}
+
+/** sync() no modifica las tablas existentes: las columnas agregadas después de la primera versión van acá. */
+async function addMissingColumns() {
+  const schema = sequelize.getQueryInterface();
+  await sequelize.transaction(async (transaction) => {
+    const lacks = async (table: string, column: string) =>
+      (await schema.tableExists(table, { transaction })) && !(column in (await schema.describeTable(table, { transaction } as object)));
+
+    if (await lacks('users', 'role')) {
+      await schema.addColumn('users', 'role', { type: DataType.STRING(20), allowNull: false, defaultValue: 'operator' }, { transaction });
+      // Antes de los roles todas las cuentas podían todo: conservan sus permisos.
+      await sequelize.query("UPDATE users SET role = 'admin'", { transaction });
+    }
+    if (await lacks('inventory_movements', 'user_id')) {
+      const references = { model: 'users', key: 'id' };
+      await schema.addColumn('inventory_movements', 'user_id', { type: DataType.STRING, references, onDelete: 'SET NULL', onUpdate: 'CASCADE' }, { transaction });
+      await sequelize.query(
+        'UPDATE inventory_movements SET user_id = (SELECT users.id FROM users WHERE users.username = inventory_movements.username)',
+        { transaction },
+      );
+    }
+  });
 }

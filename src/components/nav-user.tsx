@@ -1,5 +1,7 @@
 import { ChevronsUpDown, LogOut, UserPen } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ROLES } from '@shared/roles';
+import type { SessionUser } from '@shared/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -14,7 +16,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/c
 import { useLogOut } from '@/hooks/use-log-out';
 
 /** Usuario logueado con sus acciones, en el pie del sidebar. Mismo patrón que saad (shadcn). */
-export function NavUser({ username }: { username: string }) {
+export function NavUser({ user: { username, role } }: { user: SessionUser }) {
   const navigate = useNavigate();
   const logOut = useLogOut();
   const { isMobile } = useSidebar();
@@ -30,7 +32,7 @@ export function NavUser({ username }: { username: string }) {
             </Avatar>
             <span className="grid flex-1 text-left leading-tight">
               <span className="truncate font-medium">{username}</span>
-              <span className="truncate text-xs text-muted-foreground">Sesión iniciada</span>
+              <span className="truncate text-xs text-muted-foreground">{ROLES[role]}</span>
             </span>
             <ChevronsUpDown className="ml-auto" />
           </DropdownMenuTrigger>

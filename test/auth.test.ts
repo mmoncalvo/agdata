@@ -33,7 +33,7 @@ describe('auth', () => {
   it('logs in ignoring the case of the username, without exposing the hash', async () => {
     const res = await login(' ANA ');
     expect(res.status).toBe(200);
-    expect(res.body.data.user).toEqual({ id: expect.any(String), username: 'ana' });
+    expect(res.body.data.user).toEqual({ id: expect.any(String), username: 'ana', role: 'operator' });
     expect((await smartway(res.body.data.token)).status).toBe(200);
   });
 

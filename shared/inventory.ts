@@ -49,7 +49,7 @@ export interface InventoryMovement extends MovementInput {
   id: number;
   /** Stock del ítem después de este movimiento. */
   stockAfter: number;
-  /** Quién lo registró. */
+  /** Quién lo registró: su nombre actual o, si la cuenta se eliminó, el que tenía. */
   username: string;
   createdAt: string;
 }

@@ -191,7 +191,7 @@ export const DEMO_INVENTORY: SeedGroup[] = [
 ];
 
 /** Carga el ejemplo si no hay ningún ítem. Devuelve cuántos creó. */
-export async function seedInventoryIfEmpty(username: string, now = Date.now()): Promise<number> {
+export async function seedInventoryIfEmpty(username: string, userId: string | null = null, now = Date.now()): Promise<number> {
   if (await InventoryItem.count()) return 0;
   const daysAgo = (days: number) => new Date(now - days * 86_400_000);
   let created = 0;
@@ -202,7 +202,7 @@ export async function seedInventoryIfEmpty(username: string, now = Date.now()): 
         let stock = 0;
         const history = ([[INITIAL_DAYS_AGO, initial, 'Stock inicial'], ...moves] as SeedMove[]).map(([days, change, note]) => {
           stock = Math.round((stock + change) * 1000) / 1000;
-          return { type: change > 0 ? 'in' : 'out', quantity: Math.abs(change), stockAfter: stock, note, username, createdAt: daysAgo(days) };
+          return { type: change > 0 ? 'in' : 'out', quantity: Math.abs(change), stockAfter: stock, note, username, userId, createdAt: daysAgo(days) };
         });
         const item = await InventoryItem.create({ name, type, category, unit, location, minStock, stock }, { transaction });
         await InventoryMovement.bulkCreate(history.map((movement) => ({ ...movement, itemId: item.id })), { transaction });

@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import { quantityError, validateItem, validateMovement, type ItemInput, type MovementInput } from '../../shared/inventory.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { currentUser } from '../middleware/requireAuth.js';
+import { currentUser, requireItemManager } from '../middleware/requireAuth.js';
 import { createItem, listItems, listMovements, registerMovement, updateItem } from '../services/inventory.js';
 import { ok } from '../services/response.js';
 
@@ -38,15 +38,15 @@ function itemInput(body: Record<string, unknown>): ItemInput {
 
 inventoryRoutes.get('/', asyncHandler(async (_req, res) => ok(res, await listItems())));
 
-inventoryRoutes.post('/', asyncHandler(async (req, res) => {
+inventoryRoutes.post('/', requireItemManager, asyncHandler(async (req, res) => {
   const body = bodyOf(req);
   const input = itemInput(body);
   const initialStock = number(body.initialStock ?? 0);
   reject({ ...validateItem(input), initialStock: quantityError(initialStock) });
-  ok(res, await createItem(input, initialStock, currentUser(req).username), 201);
+  ok(res, await createItem(input, initialStock, currentUser(req)), 201);
 }));
 
-inventoryRoutes.put('/:id', asyncHandler(async (req, res) => {
+inventoryRoutes.put('/:id', requireItemManager, asyncHandler(async (req, res) => {
   const input = itemInput(bodyOf(req));
   reject(validateItem(input));
   ok(res, await updateItem(idOf(req), input));
@@ -58,5 +58,5 @@ inventoryRoutes.post('/:id/movements', asyncHandler(async (req, res) => {
   const body = bodyOf(req);
   const input: MovementInput = { type: text(body.type) as MovementInput['type'], quantity: number(body.quantity), note: text(body.note) };
   reject(validateMovement(input));
-  ok(res, await registerMovement(idOf(req), input, currentUser(req).username), 201);
+  ok(res, await registerMovement(idOf(req), input, currentUser(req)), 201);
 }));

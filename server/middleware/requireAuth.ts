@@ -1,5 +1,6 @@
-import type { Request, Response } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { canManageItems } from '../../shared/roles.js';
 import { config } from '../config.js';
 import { User } from '../models/index.js';
 import { asyncHandler, HttpError } from './errorHandler.js';
@@ -50,6 +51,11 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   req.user = await authenticate(req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]);
   next();
 });
+
+/** Exige un rol que pueda crear y editar ítems. Va después de requireAuth. */
+export const requireItemManager: RequestHandler = (req, _res, next) => {
+  next(canManageItems(currentUser(req).role) ? undefined : new HttpError(403, 'Solo un administrador puede crear o editar ítems.'));
+};
 
 // EventSource no puede enviar la cabecera Authorization, y el token en la URL quedaría en los registros.
 // Por eso el envío en vivo usa una cookie que JavaScript no puede leer y que solo viaja a esa ruta.

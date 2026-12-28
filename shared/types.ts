@@ -1,4 +1,6 @@
 // Tipos que comparten el servidor y la web.
+import type { Role } from './roles.js';
+
 export type ApiResponse<T> = { success: true; data: T } | { success: false; error: string; fields?: Record<string, string> };
 
 /** Una medición de la máquina, por ejemplo "Nivel de Combustible": "52 %". */
@@ -53,6 +55,7 @@ export interface Session {
 export interface SessionUser {
   id: string;
   username: string;
+  role: Role;
 }
 
 /** Una falla de un vehículo, como la muestra el panel de SmartWay. */

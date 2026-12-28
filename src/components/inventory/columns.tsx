@@ -19,7 +19,8 @@ const byText = (a: { getValue: (id: string) => unknown }, b: { getValue: (id: st
 export interface ItemActions {
   onSelect: (id: number) => void;
   onMove: (id: number) => void;
-  onEdit: (id: number) => void;
+  /** Sin definir si la cuenta no puede editar ítems. */
+  onEdit?: (id: number) => void;
 }
 
 export const createColumns = ({ onSelect, onMove, onEdit }: ItemActions) =>
@@ -73,7 +74,7 @@ export const createColumns = ({ onSelect, onMove, onEdit }: ItemActions) =>
       cell: ({ row }) => (
         <span className="flex justify-end gap-1">
           <Button variant="outline" size="sm" onClick={() => onMove(row.original.id)}><ArrowRightLeft /> Movimiento</Button>
-          <Button variant="ghost" size="icon-sm" aria-label={`Editar ${row.original.name}`} title="Editar" onClick={() => onEdit(row.original.id)}><Pencil /></Button>
+          {onEdit && <Button variant="ghost" size="icon-sm" aria-label={`Editar ${row.original.name}`} title="Editar" onClick={() => onEdit(row.original.id)}><Pencil /></Button>}
         </span>
       ),
     }),

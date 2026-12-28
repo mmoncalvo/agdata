@@ -1,0 +1,8 @@
+// Roles de las cuentas. Los usan el servidor, que es quien los hace cumplir, y la web, que oculta lo que no se puede usar.
+export const ROLES = { admin: 'Administrador', operator: 'Operador' } as const;
+export type Role = keyof typeof ROLES;
+
+export const isRole = (value: unknown): value is Role => typeof value === 'string' && Object.hasOwn(ROLES, value);
+
+/** Crear y editar ítems. Ver el inventario y registrar entradas y salidas lo puede hacer cualquier cuenta. */
+export const canManageItems = (role: Role) => role === 'admin';
