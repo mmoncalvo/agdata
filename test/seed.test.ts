@@ -73,7 +73,7 @@ describe('seedIfEmpty', () => {
     expect([await InventoryItem.count(), await InventoryMovement.count()]).toEqual([items.length, movements]);
   });
 
-  it('loads the demo inventory on Postgres only when asked to', async () => {
+  it('skips the demo inventory when the dialect is Postgres, unless asked to (queries still run on SQLite)', async () => {
     config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
     await seedIfEmpty();
     expect(await InventoryItem.count()).toBe(0);
@@ -82,6 +82,14 @@ describe('seedIfEmpty', () => {
     await seedIfEmpty();
     const items = await InventoryItem.count();
     expect(items).toBeGreaterThan(80);
+    await seedIfEmpty();
+    expect(await InventoryItem.count()).toBe(items);
+  });
+
+  it('keeps going when another instance loads the demo inventory first', async () => {
+    await seedIfEmpty();
+    const items = await InventoryItem.count();
+    vi.spyOn(InventoryItem, 'count').mockResolvedValueOnce(0 as never);
     await seedIfEmpty();
     expect(await InventoryItem.count()).toBe(items);
   });

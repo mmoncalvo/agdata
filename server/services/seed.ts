@@ -2,8 +2,9 @@
 // contraseña sale de ADMIN_PASSWORD: nunca una conocida en un sitio publicado.
 // Inventario de ejemplo: en SQLite siempre; en Postgres solo con SEED_DEMO_INVENTORY=true, para no mezclar datos
 // inventados con los reales sin querer.
+import { UniqueConstraintError } from 'sequelize';
 import { config } from '../config.js';
-import { User } from '../models/index.js';
+import { InventoryItem, User } from '../models/index.js';
 import { seedInventoryIfEmpty } from './seedInventory.js';
 import { saveUser } from './users.js';
 
@@ -14,7 +15,11 @@ const DEMO_PASSWORD = 'admin';
 export async function seedIfEmpty() {
   await seedUser();
   if (config.database.dialect !== 'sqlite' && !config.seedDemoInventory) return;
-  const items = await seedInventoryIfEmpty(USERNAME);
+  const items = await seedInventoryIfEmpty(USERNAME).catch(async (err) => {
+    // Otra instancia que arrancó a la vez lo cargó primero (por ejemplo, durante un despliegue).
+    if (err instanceof UniqueConstraintError && (await InventoryItem.count())) return 0;
+    throw err;
+  });
   if (items) console.log(`[seed] Inventory created: ${items} demo items`);
 }
 
