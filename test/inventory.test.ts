@@ -1,11 +1,11 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseQuantity, stockStatus, unitFor } from '../shared/inventory.js';
+import { consumptionByItem, parseQuantity, stockStatus, unitFor } from '../shared/inventory.js';
 import type { Role } from '../shared/roles.js';
 import { createApp } from '../server/app.js';
 import { initDb } from '../server/db.js';
 import { signToken } from '../server/middleware/requireAuth.js';
-import { InventoryItem, InventoryMovement, User } from '../server/models/index.js';
+import { InventoryItem, InventoryMovement, Machine, User } from '../server/models/index.js';
 
 const app = createApp();
 let token: string;
@@ -22,7 +22,7 @@ const send = (method: 'get' | 'post' | 'put' | 'delete', path = '', body?: objec
 
 const oil = { name: 'Aceite 15W40', type: 'supply', category: 'Lubricantes', unit: 'litro', minStock: 20, location: 'Depósito central' };
 const create = async (extra: object = {}) => (await send('post', '', { ...oil, ...extra })).body.data;
-const move = (id: number, type: string, quantity: unknown, note = '') => send('post', `/${id}/movements`, { type, quantity, note });
+const move = (id: number, type: string, quantity: unknown, note = '', machineId: unknown = null) => send('post', `/${id}/movements`, { type, quantity, note, machineId });
 
 beforeEach(async () => {
   await initDb({ reset: true });
@@ -43,7 +43,7 @@ describe('inventory', () => {
 
     const movements = (await send('get', `/${res.body.data.id}/movements`)).body.data;
     expect(movements).toEqual([
-      { id: expect.any(Number), type: 'in', quantity: 50.5, stockAfter: 50.5, note: 'Stock inicial', username: 'ana', createdAt: expect.any(String) },
+      { id: expect.any(Number), type: 'in', quantity: 50.5, stockAfter: 50.5, note: 'Stock inicial', machine: null, generalUse: false, username: 'ana', createdAt: expect.any(String) },
     ]);
   });
 
@@ -167,6 +167,63 @@ describe('inventory roles', () => {
     await logInAs('blue', 'operator');
     await red.destroy();
     expect(await names()).toEqual(['red']);
+  });
+});
+
+describe('movements of a machine', () => {
+  const ofMachine = (id: number) => request(app).get(`/api/machines/${id}/movements`).set('Authorization', `Bearer ${token}`);
+
+  it('assigns each output to the machine chosen, with its returns', async () => {
+    const [red, blue] = await Machine.bulkCreate([{ name: 'La roja' }, { name: 'La azul' }]);
+    const oilId = (await create({ initialStock: 100 })).id;
+    const filterId = (await create({ name: 'Filtro', unit: 'unidad', initialStock: 5 })).id;
+    expect((await move(oilId, 'out', 10, 'Service', red.id)).body.data.movement).toMatchObject({ machine: { id: red.id, name: 'La roja', deleted: false }, generalUse: false });
+    await move(oilId, 'out', 7, '', blue.id);
+    await move(oilId, 'in', 2.5, 'Sobró', red.id);
+    await move(filterId, 'out', 1, '', red.id);
+    await move(oilId, 'out', 1, 'Taller');
+
+    const movements = (await ofMachine(red.id)).body.data;
+    expect(movements.map((m: { item: { name: string } }) => m.item.name)).toEqual(['Filtro', 'Aceite 15W40', 'Aceite 15W40']);
+    expect(consumptionByItem(movements)).toEqual([
+      { item: { id: oilId, name: 'Aceite 15W40', unit: 'litro' }, quantity: 7.5, count: 2 },
+      { item: { id: filterId, name: 'Filtro', unit: 'unidad' }, quantity: 1, count: 1 },
+    ]);
+    const history = (await send('get', `/${oilId}/movements`)).body.data;
+    expect(history.map((m: { machine: { name: string } | null; generalUse: boolean }) => [m.machine?.name, m.generalUse])).toEqual([
+      [undefined, true], ['La roja', false], ['La azul', false], ['La roja', false], [undefined, false],
+    ]);
+  });
+
+  it('requires choosing a machine or general use in an output, but not in an entry', async () => {
+    const { id } = await create({ initialStock: 10 });
+    const without = (type: string) => send('post', `/${id}/movements`, { type, quantity: 1, note: '' });
+    const res = await without('out');
+    expect(res.status).toBe(400);
+    expect(res.body.fields.machineId).toBeDefined();
+    expect((await without('in')).status).toBe(201);
+    for (const machineId of ['1', 0, 1.5, true]) expect((await move(id, 'out', 1, '', machineId)).status).toBe(400);
+  });
+
+  it('keeps the history of a deleted machine, and accepts nothing else for it', async () => {
+    const machine = await Machine.create({ name: 'La roja' });
+    const { id } = await create({ initialStock: 10 });
+    await move(id, 'out', 1, '', machine.id);
+    await machine.destroy();
+    const rejected = await move(id, 'out', 1, '', machine.id);
+    expect(rejected.status).toBe(409);
+    expect(rejected.body.fields.machineId).toBeDefined();
+    expect((await send('get')).body.data[0].stock).toBe(9);
+    expect((await send('get', `/${id}/movements`)).body.data[0].machine).toEqual({ id: machine.id, name: 'La roja', deleted: true });
+    expect((await ofMachine(machine.id)).status).toBe(404);
+  });
+
+  it('keeps showing what a machine used after the item is deleted', async () => {
+    const machine = await Machine.create({ name: 'La roja' });
+    const { id } = await create({ initialStock: 10 });
+    await move(id, 'out', 1, '', machine.id);
+    await send('delete', `/${id}`);
+    expect((await ofMachine(machine.id)).body.data).toMatchObject([{ item: { name: 'Aceite 15W40' }, quantity: 1 }]);
   });
 });
 

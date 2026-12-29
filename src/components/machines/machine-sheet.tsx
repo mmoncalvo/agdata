@@ -1,10 +1,16 @@
 import { useState } from 'react';
+import { TriangleAlert } from 'lucide-react';
+import { consumptionByItem, unitFor, type MachineMovement } from '@shared/inventory';
 import { machineTypeLabel } from '@shared/machines';
+import { formatQuantity } from '@/components/inventory/quantity';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useMachinePhoto } from '@/hooks/use-machine-photo';
+import { useFetch } from '@/hooks/useFetch';
 import { formatDate, matches } from '@/lib/format';
 import type { MachineRow } from '@/lib/machine-rows';
 
@@ -16,11 +22,11 @@ interface Props {
   onDelete?: (id: number) => void;
 }
 
-/** Ficha de una máquina: foto, datos y mediciones. */
+/** Ficha de una máquina: foto, datos, mediciones y consumos. */
 export function MachineSheet({ row, onClose, onEdit, onDelete }: Props) {
   return (
     <Sheet open={!!row} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
         {row && <MachineDetail key={row.id} row={row} onEdit={onEdit} onDelete={onDelete} />}
       </SheetContent>
     </Sheet>
@@ -30,6 +36,7 @@ export function MachineSheet({ row, onClose, onEdit, onDelete }: Props) {
 function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Props, 'onEdit' | 'onDelete'>) {
   const { machine } = row;
   const photo = useMachinePhoto(machine);
+  const [section, setSection] = useState<'mediciones' | 'consumos'>(machine.vehicle ? 'mediciones' : 'consumos');
   const facts = [machineTypeLabel(machine.type), [machine.brand, machine.model].filter(Boolean).join(' '), row.summary.plate].filter(Boolean);
 
   return (
@@ -47,9 +54,84 @@ function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Pro
           </div>
         )}
         {machine.notes && <p className="text-sm whitespace-pre-line">{machine.notes}</p>}
-        {machine.vehicle ? <Readings row={row} /> : <p className="text-sm text-muted-foreground">Esta máquina no recibe datos de SmartWay.</p>}
+        <div className="inline-flex rounded-md border p-0.5" role="group" aria-label="Datos de la máquina">
+          {(['mediciones', 'consumos'] as const).map((key) => (
+            <Button key={key} variant={section === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={section === key} onClick={() => setSection(key)}>
+              {{ mediciones: 'Mediciones', consumos: 'Consumos' }[key]}
+            </Button>
+          ))}
+        </div>
+        {section === 'consumos' && <Consumption machineId={machine.id} />}
+        {section === 'mediciones' && (machine.vehicle ? <Readings row={row} /> : <p className="text-sm text-muted-foreground">Esta máquina no recibe datos de SmartWay.</p>)}
       </div>
     </>
+  );
+}
+
+/** Lo que usó la máquina: el total de cada ítem y cada salida o devolución. */
+function Consumption({ machineId }: { machineId: number }) {
+  const { data, error } = useFetch<MachineMovement[]>(`/machines/${machineId}/movements`);
+
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <TriangleAlert />
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (!data) return <Skeleton className="h-40" />;
+  if (!data.length) return <p className="text-sm text-muted-foreground">Todavía no se le asignó ninguna salida del inventario.</p>;
+  return (
+    <div className="space-y-6">
+      <section className="space-y-2">
+        <h3 className="text-sm font-medium">Total por ítem</h3>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Ítem</TableHead>
+              <TableHead className="text-right">Consumo</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {consumptionByItem(data).map(({ item, quantity }) => (
+              <TableRow key={item.id}>
+                <TableCell className="whitespace-normal">{item.name}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatQuantity(quantity)} {unitFor(quantity, item.unit)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
+      <section className="space-y-2">
+        <h3 className="text-sm font-medium">Historial</h3>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Fecha</TableHead>
+              <TableHead>Ítem</TableHead>
+              <TableHead className="text-right">Cantidad</TableHead>
+              <TableHead>Usuario</TableHead>
+              <TableHead>Detalle</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.map((movement) => (
+              <TableRow key={movement.id}>
+                <TableCell className="text-muted-foreground">{formatDate(movement.createdAt)}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal">{movement.item.name}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {movement.type === 'in' && <span className="text-muted-foreground">Devolvió </span>}
+                  {formatQuantity(movement.quantity)} {unitFor(movement.quantity, movement.item.unit)}
+                </TableCell>
+                <TableCell className="font-medium">{movement.username}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal">{movement.note || '—'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </section>
+    </div>
   );
 }
 

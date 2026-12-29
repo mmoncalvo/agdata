@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ITEM_TYPES, MOVEMENT_TYPES, unitFor, type InventoryItem, type InventoryMovement } from '@shared/inventory';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +24,7 @@ interface Props {
 export function ItemSheet({ item, onClose, onMove, onEdit, onDelete }: Props) {
   return (
     <Sheet open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
         {item && (
           <>
             <SheetHeader className="pr-12">
@@ -74,6 +75,7 @@ function Movements({ itemId }: { itemId: number }) {
             <TableHead>Movimiento</TableHead>
             <TableHead className="text-right">Cantidad</TableHead>
             <TableHead className="text-right">Stock</TableHead>
+            <TableHead>Máquina</TableHead>
             <TableHead>Usuario</TableHead>
             <TableHead>Detalle</TableHead>
           </TableRow>
@@ -85,17 +87,25 @@ function Movements({ itemId }: { itemId: number }) {
               <TableCell><Badge variant={movement.type === 'in' ? 'success' : 'secondary'}>{MOVEMENT_TYPES[movement.type]}</Badge></TableCell>
               <TableCell className="text-right tabular-nums">{movement.type === 'in' ? '+' : '−'}{formatQuantity(movement.quantity)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatQuantity(movement.stockAfter)}</TableCell>
+              <TableCell className="min-w-28 whitespace-normal"><MovementMachine movement={movement} /></TableCell>
               <TableCell className="font-medium">{movement.username}</TableCell>
               <TableCell className="min-w-32 whitespace-normal">{movement.note || '—'}</TableCell>
             </TableRow>
           ))}
           {data.length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">Todavía no hay movimientos.</TableCell>
+              <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">Todavía no hay movimientos.</TableCell>
             </TableRow>
           )}
         </TableBody>
       </Table>
     </div>
   );
+}
+
+/** La máquina con enlace a su ficha, si todavía existe. */
+function MovementMachine({ movement: { machine, generalUse } }: { movement: InventoryMovement }) {
+  if (!machine) return generalUse ? <span className="text-muted-foreground">Uso general</span> : '—';
+  if (machine.deleted) return <span className="text-muted-foreground">{machine.name} (eliminada)</span>;
+  return <Link to={`/maquinas?ver=${machine.id}`} className="font-medium underline-offset-4 hover:underline">{machine.name}</Link>;
 }

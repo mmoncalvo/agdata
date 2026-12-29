@@ -3,6 +3,7 @@ import { MAX_PHOTO_BYTES, validateMachine, type MachinePayload } from '../../sha
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
 import { currentUser, requireMachineManager } from '../middleware/requireAuth.js';
 import { createMachine, deleteMachine, deletePhoto, listMachines, listVehicleOptions, readPhoto, savePhoto, updateMachine } from '../services/machines.js';
+import { listMachineMovements } from '../services/inventory.js';
 import { bodyOf, reject, text } from '../services/request.js';
 import { ok } from '../services/response.js';
 
@@ -45,6 +46,8 @@ machineRoutes.delete('/:id', requireMachineManager, asyncHandler(async (req, res
   await deleteMachine(idOf(req), currentUser(req));
   ok(res, null);
 }));
+
+machineRoutes.get('/:id/movements', asyncHandler(async (req, res) => ok(res, await listMachineMovements(idOf(req)))));
 
 machineRoutes.get('/:id/photo', asyncHandler(async (req, res) => {
   const { mime, data } = await readPhoto(idOf(req));

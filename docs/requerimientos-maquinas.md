@@ -104,7 +104,7 @@ machines 1 ── 0..n inventory_movements consumos y devoluciones
 | `machines` (nueva) | `id`, `name`, `type`, `brand`, `model`, `plate`, `notes`, `created_at`, `updated_at`, `deleted_at`, `deleted_by` | Nombre único entre las activas. Eliminar solo marca la fila, como en `inventory_items`. |
 | `machine_sources` (nueva) | `id`, `machine_id`, `provider` (`smartway`), `external_id` (texto), `external_name` | Único por `provider` + `external_id` (D4). Una máquina tiene como máximo un vínculo por proveedor. Al eliminar la máquina el vínculo se conserva, para que SmartWay no la cree de nuevo; asignar el vehículo a otra máquina lo mueve. |
 | `machine_photos` (nueva) | `machine_id`, `mime`, `data`, `updated_at` | Una foto por máquina. En tabla aparte para que los listados no carguen las imágenes. |
-| `inventory_movements` (cambia) | se agrega `machine_id`, que puede ser nulo | Nulo es uso general, o un movimiento anterior a este cambio. |
+| `inventory_movements` (cambia) | se agregan `machine_id`, que puede ser nulo, y `general_use` | `general_use` distingue una salida de uso general de un movimiento anterior a este cambio, que no tiene máquina. |
 
 - **Datos de SmartWay:** `smartway_reports` y `smartway_fault_reports` no cambian. El vínculo se hace por el id del vehículo, no por el nombre.
 - **Movimientos anteriores:** conservan su texto y quedan sin máquina. No se intenta adivinarla a partir del texto.

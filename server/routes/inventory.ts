@@ -53,7 +53,12 @@ inventoryRoutes.get('/:id/movements', asyncHandler(async (req, res) => ok(res, a
 
 inventoryRoutes.post('/:id/movements', asyncHandler(async (req, res) => {
   const body = bodyOf(req);
-  const input: MovementInput = { type: text(body.type) as MovementInput['type'], quantity: number(body.quantity), note: text(body.note) };
+  const input: MovementInput = {
+    type: text(body.type) as MovementInput['type'],
+    quantity: number(body.quantity),
+    note: text(body.note),
+    machineId: body.machineId as MovementInput['machineId'],
+  };
   reject(validateMovement(input));
   ok(res, await registerMovement(idOf(req), input, currentUser(req)), 201);
 }));

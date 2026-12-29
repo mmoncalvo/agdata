@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Transaction } from 'sequelize';
 import { DataType, Sequelize } from 'sequelize-typescript';
 import { config } from './config.js';
-import { models } from './models/index.js';
+import { Machine, models } from './models/index.js';
 
 const db = config.database;
 
@@ -25,7 +25,11 @@ export const inTransaction = <T>(work: (transaction: Transaction) => Promise<T>)
 /** Crea las tablas que falten y agrega a las que ya existen las columnas nuevas, sin perder datos. */
 export async function initDb(opts: { reset?: boolean } = {}) {
   await sequelize.authenticate();
-  if (!opts.reset) await addMissingColumns();
+  if (!opts.reset) {
+    // inventory_movements.machine_id la referencia: tiene que existir antes de agregar esa columna.
+    await Machine.sync();
+    await addMissingColumns();
+  }
   await sequelize.sync({ force: opts.reset ?? false });
 }
 
@@ -48,6 +52,11 @@ async function addMissingColumns() {
         'UPDATE inventory_movements SET user_id = (SELECT users.id FROM users WHERE users.username = inventory_movements.username)',
         { transaction },
       );
+    }
+    if (await lacks('inventory_movements', 'machine_id')) {
+      const references = { model: 'machines', key: 'id' };
+      await schema.addColumn('inventory_movements', 'machine_id', { type: DataType.INTEGER, references }, { transaction });
+      await schema.addColumn('inventory_movements', 'general_use', { type: DataType.BOOLEAN, allowNull: false, defaultValue: false }, { transaction });
     }
     if (await lacks('inventory_items', 'deleted_at')) {
       await schema.addColumn('inventory_items', 'deleted_at', { type: DataType.DATE }, { transaction });

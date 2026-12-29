@@ -30,6 +30,9 @@ describe('initDb on a database from before the roles', () => {
     const links = async () => (await InventoryMovement.findAll({ order: [['id', 'ASC']] })).map((m) => [m.username, m.userId]);
     expect(await links()).toEqual([['ana', 'u1'], ['borrado', null]]);
 
+    // Los movimientos anteriores a las máquinas quedan sin máquina, no como uso general.
+    expect((await InventoryMovement.findAll()).map((m) => [m.machineId, m.generalUse])).toEqual([[null, false], [null, false]]);
+
     // En el próximo arranque los operadores siguen siendo operadores.
     await User.create({ username: 'red', passwordHash: 'x', role: 'operator' });
     await initDb();

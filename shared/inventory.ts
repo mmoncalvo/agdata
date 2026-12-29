@@ -43,12 +43,21 @@ export interface InventoryItem extends ItemInput {
 export interface MovementInput {
   type: MovementType;
   quantity: number;
-  /** Motivo o destino, por ejemplo la máquina donde se usó. */
+  /** Motivo, por ejemplo "Service de 250 h". */
   note: string;
+  /**
+   * En una salida, la máquina donde se usa, o null si es para uso general: hay que elegir una de las dos cosas.
+   * En una entrada, la máquina que lo devuelve, si es una devolución.
+   */
+  machineId?: number | null;
 }
 
-export interface InventoryMovement extends MovementInput {
+export interface InventoryMovement extends Omit<MovementInput, 'machineId'> {
   id: number;
+  /** null si no es de ninguna máquina. */
+  machine: { id: number; name: string; deleted: boolean } | null;
+  /** Salida registrada como uso general. En las anteriores a que existieran las máquinas no se sabe: quedan en false. */
+  generalUse: boolean;
   /** Stock del ítem después de este movimiento. */
   stockAfter: number;
   /** Quién lo registró: su nombre actual o, si la cuenta se eliminó, el que tenía. */
@@ -60,6 +69,23 @@ export interface InventoryMovement extends MovementInput {
 export interface MovementResult {
   item: InventoryItem;
   movement: InventoryMovement;
+}
+
+/** GET /api/machines/:id/movements: lo que salió para una máquina y lo que devolvió. */
+export interface MachineMovement extends InventoryMovement {
+  item: Pick<InventoryItem, 'id' | 'name' | 'unit'>;
+}
+
+/** Lo que usó una máquina de cada ítem: salidas menos devoluciones, de mayor a menor cantidad de movimientos. */
+export function consumptionByItem(movements: MachineMovement[]) {
+  const totals = new Map<number, { item: MachineMovement['item']; quantity: number; count: number }>();
+  for (const { item, type, quantity } of movements) {
+    const total = totals.get(item.id) ?? { item, quantity: 0, count: 0 };
+    total.quantity = Math.round((total.quantity + (type === 'out' ? quantity : -quantity)) * 1000) / 1000;
+    total.count += 1;
+    totals.set(item.id, total);
+  }
+  return [...totals.values()].sort((a, b) => b.count - a.count || a.item.name.localeCompare(b.item.name, 'es', { numeric: true }));
 }
 
 export type ItemErrors = Partial<Record<keyof ItemInput | 'initialStock', string>>;
@@ -96,6 +122,9 @@ export function validateMovement(input: MovementInput): MovementErrors {
   const quantity = quantityError(input.quantity) ?? (input.quantity === 0 ? 'Tiene que ser mayor que cero' : undefined);
   if (quantity) errors.quantity = quantity;
   if (input.note.trim().length > 200) errors.note = 'Máximo 200 caracteres';
+  if (input.machineId === undefined ? input.type === 'out' : input.machineId !== null && !(Number.isSafeInteger(input.machineId) && input.machineId > 0)) {
+    errors.machineId = 'Elegí una máquina o "Uso general"';
+  }
   return errors;
 }
 

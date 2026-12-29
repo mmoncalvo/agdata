@@ -4,12 +4,13 @@ import type {
   InventoryItem as Item,
   InventoryMovement as Movement,
   ItemInput,
+  MachineMovement,
   MovementInput,
   MovementResult,
 } from '../../shared/inventory.js';
 import { inTransaction } from '../db.js';
 import { HttpError } from '../middleware/errorHandler.js';
-import { InventoryItem, InventoryMovement, User } from '../models/index.js';
+import { InventoryItem, InventoryMovement, Machine, User } from '../models/index.js';
 
 const nameOf = (row: InventoryMovement) => row.user?.username ?? row.username;
 
@@ -25,12 +26,17 @@ const toItem = (row: InventoryItem, lastMovementBy: string | null): Item => ({
   lastMovementBy,
 });
 
+/** Con las eliminadas: el historial sigue diciendo a qué máquina fue. */
+const withMachine = { model: Machine, paranoid: false };
+
 const toMovement = (row: InventoryMovement): Movement => ({
   id: row.id,
   type: row.type,
   quantity: Number(row.quantity),
   stockAfter: Number(row.stockAfter),
   note: row.note,
+  machine: row.machine ? { id: row.machine.id, name: row.machine.name, deleted: !!row.machine.deletedAt } : null,
+  generalUse: row.generalUse,
   username: nameOf(row),
   createdAt: (row.createdAt as Date).toISOString(),
 });
@@ -91,7 +97,18 @@ export async function deleteItem(id: number, user: User): Promise<void> {
 
 export async function listMovements(id: number): Promise<Movement[]> {
   await findItem(id);
-  return (await InventoryMovement.findAll({ where: { itemId: id }, include: User, order: [['id', 'DESC']] })).map(toMovement);
+  return (await InventoryMovement.findAll({ where: { itemId: id }, include: [User, withMachine], order: [['id', 'DESC']] })).map(toMovement);
+}
+
+/** Lo que salió para una máquina y lo que devolvió, también de ítems que ya se eliminaron. */
+export async function listMachineMovements(machineId: number): Promise<MachineMovement[]> {
+  if (!(await Machine.count({ where: { id: machineId } }))) throw new HttpError(404, 'Esa máquina no existe.');
+  const rows = await InventoryMovement.findAll({
+    where: { machineId },
+    include: [User, withMachine, { model: InventoryItem, paranoid: false }],
+    order: [['id', 'DESC']],
+  });
+  return rows.map((row) => ({ ...toMovement(row), item: { id: row.itemId, name: row.item!.name, unit: row.item!.unit } }));
 }
 
 export const registerMovement = (id: number, input: MovementInput, user: User): Promise<MovementResult> =>
@@ -101,7 +118,12 @@ export const registerMovement = (id: number, input: MovementInput, user: User): 
  * Ajusta el stock y guarda el movimiento, o ninguna de las dos cosas. La base hace la cuenta y comprueba
  * que alcance en un solo comando: dos salidas simultáneas nunca dejan el stock en negativo.
  */
-async function applyMovement(id: number, input: MovementInput, user: User, transaction: Transaction): Promise<MovementResult> {
+async function applyMovement(id: number, { machineId, ...input }: MovementInput, user: User, transaction: Transaction): Promise<MovementResult> {
+  const machine = machineId ? await Machine.findByPk(machineId, { transaction }) : null;
+  if (machineId && !machine) {
+    const message = 'Esa máquina ya no existe';
+    throw new HttpError(409, `${message}.`, { machineId: message });
+  }
   // toFixed: el valor va dentro del SQL, así que solo puede ser un número. ROUND evita restos como 0,30000000000000004.
   const change = (input.type === 'in' ? input.quantity : -input.quantity).toFixed(3);
   const result = `ROUND(stock + (${change}), 3)`;
@@ -114,6 +136,18 @@ async function applyMovement(id: number, input: MovementInput, user: User, trans
     const message = `Solo hay ${Number(item.stock).toLocaleString('es', { maximumFractionDigits: 3 })} en stock`;
     throw new HttpError(409, `${message}.`, { quantity: message });
   }
-  const movement = await InventoryMovement.create({ ...input, itemId: id, stockAfter: item.stock, userId: user.id, username: user.username }, { transaction });
+  const movement = await InventoryMovement.create(
+    {
+      ...input,
+      itemId: id,
+      stockAfter: item.stock,
+      machineId: machine?.id ?? null,
+      generalUse: input.type === 'out' && machineId === null,
+      userId: user.id,
+      username: user.username,
+    },
+    { transaction },
+  );
+  movement.machine = machine;
   return { item: toItem(item, user.username), movement: toMovement(movement) };
 }

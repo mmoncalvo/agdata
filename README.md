@@ -75,6 +75,7 @@ La foto se achica en el navegador y se guarda en la base, porque el disco del ho
 | `GET /api/machines` | Todas las máquinas con su vehículo |
 | `GET /api/machines/vehicles` | Vehículos de SmartWay y qué máquina tiene cada uno (solo administradores) |
 | `POST /api/machines`, `PUT` y `DELETE /api/machines/:id` | Alta, edición y borrado (solo administradores); `vehicleId` asigna el vehículo |
+| `GET /api/machines/:id/movements` | Salidas para esa máquina y sus devoluciones |
 | `GET /api/machines/:id/photo` | La foto |
 | `PUT` y `DELETE /api/machines/:id/photo` | Sube la imagen como cuerpo de la petición, o la quita (solo administradores) |
 
@@ -84,7 +85,11 @@ Las reglas del formulario y los tipos están en `shared/machines.ts`. Para sumar
 
 `/inventario` lista los insumos y repuestos. Cada ítem pertenece a un solo depósito: el mismo producto en dos depósitos son dos ítems.
 
-El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. La columna Usuario del listado, y su filtro, muestran quién hizo el último movimiento de cada ítem. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran sueltos; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza. Eliminar un ítem pide confirmación y lo saca del listado; en la base se conservan sus movimientos y quién lo eliminó.
+El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. La columna Usuario del listado, y su filtro, muestran quién hizo el último movimiento de cada ítem. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran sueltos; un error se corrige con otro movimiento.
+
+Toda salida indica la máquina donde se usa o "Uso general". Una entrada puede indicar la máquina que devuelve lo que sobró. La ficha de cada máquina muestra su consumo por ítem (salidas menos devoluciones) y el historial. Si se eligió mal la máquina, se registra una devolución de esa máquina y una salida para la correcta. Los movimientos anteriores a que existieran las máquinas conservan su detalle y quedan sin máquina.
+
+Una salida mayor que el stock se rechaza. Eliminar un ítem pide confirmación y lo saca del listado; en la base se conservan sus movimientos y quién lo eliminó.
 
 | Ruta | Qué hace |
 | --- | --- |
@@ -93,7 +98,7 @@ El stock no se edita a mano: cambia con entradas y salidas, que quedan en el his
 | `PUT /api/inventory/:id` | Edita los datos del ítem, no el stock (solo administradores) |
 | `DELETE /api/inventory/:id` | Saca el ítem del inventario (solo administradores); él y sus movimientos se conservan en la base |
 | `GET /api/inventory/:id/movements` | Historial, del más nuevo al más viejo |
-| `POST /api/inventory/:id/movements` | Registra una entrada (`in`) o salida (`out`) y ajusta el stock |
+| `POST /api/inventory/:id/movements` | Registra una entrada (`in`) o salida (`out`) y ajusta el stock. `machineId` es la máquina; en una salida es obligatorio, y `null` significa uso general |
 
 Las reglas de los formularios, las unidades y las categorías sugeridas están en `shared/inventory.ts`.
 
