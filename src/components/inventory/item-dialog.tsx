@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ITEM_TYPES, parseQuantity, quantityError, SUGGESTED_CATEGORIES, UNITS, validateItem, type InventoryItem, type ItemErrors, type ItemType } from '@shared/inventory';
+import { ITEM_TYPES, parseQuantity, quantityError, UNITS, validateItem, type InventoryItem, type ItemErrors, type ItemType } from '@shared/inventory';
 import { api, ApiError } from '@/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { categoriesFor, categoryAfterTypeChange, locationsOf } from '@/lib/item-options';
 import { quantityText } from './quantity';
 import { SuggestInput } from './suggest-input';
 
@@ -29,8 +30,6 @@ export function ItemDialog({ target, items, onClose, onSaved }: Props) {
   );
 }
 
-const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-
 function ItemForm({ item, items, onClose, onSaved }: { item: InventoryItem | null } & Omit<Props, 'target'>) {
   const [form, setForm] = useState({
     name: item?.name ?? '',
@@ -46,8 +45,11 @@ function ItemForm({ item, items, onClose, onSaved }: { item: InventoryItem | nul
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof typeof form>(key: K) => (value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
 
-  const categories = unique([...SUGGESTED_CATEGORIES[form.type], ...items.filter((other) => other.type === form.type).map((other) => other.category)]);
-  const locations = unique(items.map((other) => other.location));
+  // Cada tipo tiene sus categorías: al cambiarlo no puede quedar elegida una del otro.
+  const setType = (type: ItemType) => setForm((f) => ({ ...f, type, category: categoryAfterTypeChange(f.category, f.type, type, items, item) }));
+
+  const categories = categoriesFor(form.type, items);
+  const locations = locationsOf(items);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -89,7 +91,7 @@ function ItemForm({ item, items, onClose, onSaved }: { item: InventoryItem | nul
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <Field data-invalid={!!errors.type}>
             <FieldLabel htmlFor="item-type">Tipo</FieldLabel>
-            <Select items={ITEM_TYPES} value={form.type} onValueChange={(value) => value && set('type')(value)}>
+            <Select items={ITEM_TYPES} value={form.type} onValueChange={(value) => value && setType(value)}>
               <SelectTrigger id="item-type" aria-invalid={!!errors.type}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(ITEM_TYPES).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
