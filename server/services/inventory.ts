@@ -11,7 +11,9 @@ import { sequelize } from '../db.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { InventoryItem, InventoryMovement, User } from '../models/index.js';
 
-const toItem = (row: InventoryItem): Item => ({
+const nameOf = (row: InventoryMovement) => row.user?.username ?? row.username;
+
+const toItem = (row: InventoryItem, lastMovementBy: string | null): Item => ({
   id: row.id,
   name: row.name,
   type: row.type,
@@ -20,6 +22,7 @@ const toItem = (row: InventoryItem): Item => ({
   location: row.location,
   stock: Number(row.stock),
   minStock: Number(row.minStock),
+  lastMovementBy,
 });
 
 const toMovement = (row: InventoryMovement): Movement => ({
@@ -28,7 +31,7 @@ const toMovement = (row: InventoryMovement): Movement => ({
   quantity: Number(row.quantity),
   stockAfter: Number(row.stockAfter),
   note: row.note,
-  username: row.user?.username ?? row.username,
+  username: nameOf(row),
   createdAt: (row.createdAt as Date).toISOString(),
 });
 
@@ -42,6 +45,12 @@ async function findItem(id: number, transaction?: Transaction) {
   return item;
 }
 
+async function readItem(id: number, transaction?: Transaction): Promise<Item> {
+  const item = await findItem(id, transaction);
+  const last = await InventoryMovement.findOne({ where: { itemId: id }, include: User, order: [['id', 'DESC']], transaction });
+  return toItem(item, last && nameOf(last));
+}
+
 /** Convierte el choque con el índice único (nombre + depósito) en un mensaje para el formulario. */
 function explainDuplicate(err: unknown): never {
   if (err instanceof UniqueConstraintError) {
@@ -52,7 +61,13 @@ function explainDuplicate(err: unknown): never {
 }
 
 export async function listItems(): Promise<Item[]> {
-  const items = (await InventoryItem.findAll()).map(toItem);
+  const lastIds = literal('(SELECT MAX(id) FROM inventory_movements GROUP BY item_id)');
+  const [rows, last] = await Promise.all([
+    InventoryItem.findAll(),
+    InventoryMovement.findAll({ where: { id: { [Op.in]: lastIds } }, include: User }),
+  ]);
+  const lastBy = new Map(last.map((movement) => [movement.itemId, nameOf(movement)]));
+  const items = rows.map((row) => toItem(row, lastBy.get(row.id) ?? null));
   return items.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
 }
 
@@ -61,7 +76,7 @@ export async function createItem(input: ItemInput, initialStock: number, user: U
   return inTransaction(async (transaction) => {
     const { id } = await InventoryItem.create({ ...input }, { transaction });
     if (initialStock > 0) await applyMovement(id, { type: 'in', quantity: initialStock, note: 'Stock inicial' }, user, transaction);
-    return toItem(await findItem(id, transaction));
+    return readItem(id, transaction);
   }).catch(explainDuplicate);
 }
 
@@ -69,7 +84,7 @@ export async function updateItem(id: number, input: ItemInput): Promise<Item> {
   const item = await findItem(id);
   // Solo los datos del ítem: el stock no se guarda acá, para no pisar un movimiento simultáneo.
   await item.update({ ...input }).catch(explainDuplicate);
-  return toItem(await findItem(id));
+  return readItem(id);
 }
 
 export async function listMovements(id: number): Promise<Movement[]> {
@@ -98,5 +113,5 @@ async function applyMovement(id: number, input: MovementInput, user: User, trans
     throw new HttpError(409, `${message}.`, { quantity: message });
   }
   const movement = await InventoryMovement.create({ ...input, itemId: id, stockAfter: item.stock, userId: user.id, username: user.username }, { transaction });
-  return { item: toItem(item), movement: toMovement(movement) };
+  return { item: toItem(item, user.username), movement: toMovement(movement) };
 }

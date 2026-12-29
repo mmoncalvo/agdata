@@ -36,6 +36,8 @@ export interface InventoryItem extends ItemInput {
   id: number;
   /** Solo cambia con movimientos. */
   stock: number;
+  /** Quién registró el último movimiento, o null si no hay ninguno. */
+  lastMovementBy: string | null;
 }
 
 export interface MovementInput {

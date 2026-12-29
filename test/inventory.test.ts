@@ -38,7 +38,7 @@ describe('inventory', () => {
   it('creates an item and records the initial stock as the first movement', async () => {
     const res = await send('post', '', { ...oil, name: '  Aceite 15W40 ', initialStock: 50.5 });
     expect(res.status).toBe(201);
-    expect(res.body.data).toEqual({ ...oil, id: expect.any(Number), stock: 50.5 });
+    expect(res.body.data).toEqual({ ...oil, id: expect.any(Number), stock: 50.5, lastMovementBy: 'ana' });
     expect((await send('get')).body.data).toEqual([res.body.data]);
 
     const movements = (await send('get', `/${res.body.data.id}/movements`)).body.data;
@@ -115,6 +115,21 @@ describe('inventory roles', () => {
     expect((await send('post', '', { ...oil, name: 'Otro' })).status).toBe(403);
     expect((await send('put', `/${id}`, { ...oil, minStock: 1 })).status).toBe(403);
     expect((await send('get')).body.data).toMatchObject([{ minStock: 20, stock: 12 }]);
+  });
+
+  it('shows who made the last movement of each item', async () => {
+    const moved = await create({ initialStock: 10 });
+    const untouched = await create({ name: 'Sin movimientos' });
+    expect(untouched.lastMovementBy).toBeNull();
+    const red = await logInAs('red', 'operator');
+    expect((await move(moved.id, 'out', 1)).body.data.item.lastMovementBy).toBe('red');
+    const lastBy = async () => (await send('get')).body.data.map((item: { lastMovementBy: string | null }) => item.lastMovementBy);
+    expect(await lastBy()).toEqual(['red', null]);
+
+    await logInAs('jefa', 'admin');
+    await red.update({ username: 'rojo' });
+    expect((await send('put', `/${moved.id}`, { ...oil, minStock: 1 })).body.data.lastMovementBy).toBe('rojo');
+    expect(await lastBy()).toEqual(['rojo', null]);
   });
 
   it('keeps each movement linked to its account after a rename, and its name after a deletion', async () => {

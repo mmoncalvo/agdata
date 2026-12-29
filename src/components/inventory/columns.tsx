@@ -68,12 +68,20 @@ export const createColumns = ({ onSelect, onMove, onEdit }: ItemActions) =>
       sortFn: (a, b) => a.original.minStock - b.original.minStock,
       cell: ({ row }) => <span className="tabular-nums">{row.original.minStock ? formatQuantity(row.original.minStock) : '—'}</span>,
     }),
+    helper.accessor((item) => item.lastMovementBy ?? undefined, {
+      id: 'lastMovementBy',
+      header: 'Usuario',
+      sortUndefined: 'last',
+      sortFn: byText,
+      cell: ({ getValue }) => <span title="Hizo el último movimiento">{getValue() ?? '—'}</span>,
+    }),
     helper.display({
       id: 'actions',
       header: 'Acciones',
       cell: ({ row }) => (
         <span className="flex justify-end gap-1">
-          <Button variant="outline" size="sm" onClick={() => onMove(row.original.id)}><ArrowRightLeft /> Movimiento</Button>
+          {/* En pantallas chicas queda solo el ícono, para que entren todas las columnas. */}
+          <Button variant="outline" size="sm" title="Registrar movimiento" onClick={() => onMove(row.original.id)}><ArrowRightLeft /> <span className="sr-only 2xl:not-sr-only">Movimiento</span></Button>
           {onEdit && <Button variant="ghost" size="icon-sm" aria-label={`Editar ${row.original.name}`} title="Editar" onClick={() => onEdit(row.original.id)}><Pencil /></Button>}
         </span>
       ),

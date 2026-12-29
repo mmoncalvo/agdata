@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTable } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 import { ITEM_TYPES, stockStatus, type InventoryItem, type ItemType } from '@shared/inventory';
+import { CheckboxFilter } from '@/components/checkbox-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,11 +14,18 @@ const SORT_ICONS = { asc: ArrowUp, desc: ArrowDown };
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 const PAGE_SIZE = 20;
 
-/** Listado del inventario con búsqueda, filtros por tipo y stock bajo, orden y páginas. */
+/** Listado del inventario con búsqueda, filtros por tipo, usuario y stock bajo, orden y páginas. */
 export function InventoryTable({ items, onSelect, onMove, onEdit }: { items: InventoryItem[] } & ItemActions) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState<ItemType | null>(null);
   const [onlyLow, setOnlyLow] = useState(false);
+  const [users, setUsers] = useState<string[]>([]);
+
+  // Los ya marcados siguen en la lista aunque otro usuario pase a tener el último movimiento de todos sus ítems.
+  const userNames = useMemo(
+    () => [...new Set([...items.flatMap((item) => item.lastMovementBy ?? []), ...users])].sort((a, b) => a.localeCompare(b, 'es')),
+    [items, users],
+  );
 
   const lowCount = useMemo(() => items.filter((item) => stockStatus(item) !== 'ok').length, [items]);
   const shown = useMemo(
@@ -25,10 +33,11 @@ export function InventoryTable({ items, onSelect, onMove, onEdit }: { items: Inv
       items.filter(
         (item) =>
           (!type || item.type === type) &&
+          (!users.length || (item.lastMovementBy !== null && users.includes(item.lastMovementBy))) &&
           (!onlyLow || stockStatus(item) !== 'ok') &&
           matches(`${item.name} ${item.category} ${item.location}`, search),
       ),
-    [items, type, onlyLow, search],
+    [items, type, onlyLow, users, search],
   );
   const columns = useMemo(() => createColumns({ onSelect, onMove, onEdit }), [onSelect, onMove, onEdit]);
 
@@ -72,6 +81,7 @@ export function InventoryTable({ items, onSelect, onMove, onEdit }: { items: Inv
             </Button>
           ))}
         </div>
+        <CheckboxFilter label="Usuario" emptyText="No hay usuarios con ese nombre." names={userNames} selected={users} onChange={(names) => filter(() => setUsers(names))()} />
         <Button variant={onlyLow ? 'secondary' : 'outline'} aria-pressed={onlyLow} onClick={filter(() => setOnlyLow(!onlyLow))}>
           Stock bajo
           {lowCount > 0 && <Badge variant="warning">{lowCount}</Badge>}

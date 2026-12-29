@@ -64,7 +64,7 @@ test/              Tests
 
 `/inventario` lista los insumos y repuestos. Cada ítem pertenece a un solo depósito: el mismo producto en dos depósitos son dos ítems.
 
-El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza.
+El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. La columna Usuario del listado, y su filtro, muestran quién hizo el último movimiento de cada ítem. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza.
 
 | Ruta | Qué hace |
 | --- | --- |
