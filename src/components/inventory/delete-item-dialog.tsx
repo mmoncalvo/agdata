@@ -10,7 +10,7 @@ interface Props {
   onDeleted: (id: number) => void;
 }
 
-/** Pide confirmación y elimina un ítem con su historial. */
+/** Pide confirmación y saca un ítem del inventario. Su historial se conserva en la base. */
 export function DeleteItemDialog({ item, onClose, onDeleted }: Props) {
   // El último ítem sigue a la vista mientras el diálogo se cierra.
   const [shown, setShown] = useState(item);
@@ -45,7 +45,7 @@ export function DeleteItemDialog({ item, onClose, onDeleted }: Props) {
       open={!!item}
       onOpenChange={(open) => !open && onClose()}
       title={`¿Eliminar "${[shown?.name, shown?.location].filter(Boolean).join(' · ')}"?`}
-      description={`${stock}También se borra su historial de movimientos. Esta acción no se puede deshacer.`}
+      description={`${stock}El ítem sale del listado; sus movimientos y quién lo eliminó quedan guardados. Esta acción no se puede deshacer.`}
       error={error}
       pending={pending}
       onConfirm={onConfirm}

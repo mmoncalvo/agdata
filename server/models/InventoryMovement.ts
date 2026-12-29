@@ -3,7 +3,7 @@ import type { MovementType } from '../../shared/inventory.js';
 import { InventoryItem } from './InventoryItem.js';
 import { User } from './User.js';
 
-/** Entradas y salidas. No se editan: un error se corrige con otro movimiento. Solo se borran junto con su ítem. */
+/** Entradas y salidas. No se editan ni se borran: un error se corrige con otro movimiento. */
 @Table({ tableName: 'inventory_movements', updatedAt: false, indexes: [{ fields: ['item_id'] }] })
 export class InventoryMovement extends Model {
   @PrimaryKey @AutoIncrement @Column(DataType.INTEGER) declare id: number;

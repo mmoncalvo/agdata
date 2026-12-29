@@ -64,14 +64,14 @@ test/              Tests
 
 `/inventario` lista los insumos y repuestos. Cada ítem pertenece a un solo depósito: el mismo producto en dos depósitos son dos ítems.
 
-El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. La columna Usuario del listado, y su filtro, muestran quién hizo el último movimiento de cada ítem. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran sueltos; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza. Eliminar un ítem pide confirmación y borra también su historial.
+El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. La columna Usuario del listado, y su filtro, muestran quién hizo el último movimiento de cada ítem. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran sueltos; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza. Eliminar un ítem pide confirmación y lo saca del listado; en la base se conservan sus movimientos y quién lo eliminó.
 
 | Ruta | Qué hace |
 | --- | --- |
 | `GET /api/inventory` | Todos los ítems con su stock |
 | `POST /api/inventory` | Crea un ítem (solo administradores); `initialStock` queda como primera entrada |
 | `PUT /api/inventory/:id` | Edita los datos del ítem, no el stock (solo administradores) |
-| `DELETE /api/inventory/:id` | Elimina el ítem y su historial (solo administradores) |
+| `DELETE /api/inventory/:id` | Saca el ítem del inventario (solo administradores); él y sus movimientos se conservan en la base |
 | `GET /api/inventory/:id/movements` | Historial, del más nuevo al más viejo |
 | `POST /api/inventory/:id/movements` | Registra una entrada (`in`) o salida (`out`) y ajusta el stock |
 
@@ -83,7 +83,7 @@ Al arrancar con una base sin cuentas, el servidor crea el usuario `admin`. En SQ
 
 Si no hay ningún operador, también crea `red`, `green` y `blue`, con el color más `123` como contraseña y algunas entradas y salidas de ejemplo a su nombre. Funciona igual en SQLite y en Postgres. Esas contraseñas son públicas: antes de usar el sitio en serio hay que cambiarlas con `npm run user -- set <usuario>`.
 
-Si el inventario está vacío, también carga insumos y repuestos de ejemplo con sus movimientos (`server/services/seedInventory.ts`). Funciona igual en SQLite y en Postgres. Si ya hay algún ítem no agrega nada.
+Si el inventario está vacío, también carga insumos y repuestos de ejemplo con sus movimientos (`server/services/seedInventory.ts`). Funciona igual en SQLite y en Postgres. Si ya hay algún ítem, aunque esté eliminado, no agrega nada.
 
 ## Login
 

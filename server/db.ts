@@ -44,5 +44,11 @@ async function addMissingColumns() {
         { transaction },
       );
     }
+    if (await lacks('inventory_items', 'deleted_at')) {
+      await schema.addColumn('inventory_items', 'deleted_at', { type: DataType.DATE }, { transaction });
+      await schema.addColumn('inventory_items', 'deleted_by', { type: DataType.STRING }, { transaction });
+      // Contaba también los eliminados: sync() crea el que lo reemplaza.
+      await sequelize.query('DROP INDEX IF EXISTS inventory_items_name_location', { transaction });
+    }
   });
 }

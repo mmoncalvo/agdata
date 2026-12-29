@@ -5,7 +5,7 @@ import type { Role } from '../shared/roles.js';
 import { createApp } from '../server/app.js';
 import { initDb } from '../server/db.js';
 import { signToken } from '../server/middleware/requireAuth.js';
-import { InventoryMovement, User } from '../server/models/index.js';
+import { InventoryItem, InventoryMovement, User } from '../server/models/index.js';
 
 const app = createApp();
 let token: string;
@@ -71,19 +71,6 @@ describe('inventory', () => {
     expect((await send('put', '/12345', oil)).status).toBe(404);
   });
 
-  it('deletes an item with its history, and nothing else', async () => {
-    const { id } = await create({ initialStock: 10 });
-    const other = await create({ name: 'Otro', initialStock: 3 });
-    const res = await send('delete', `/${id}`);
-    expect([res.status, res.body]).toEqual([200, { success: true, data: null }]);
-    expect((await send('get')).body.data).toEqual([other]);
-    expect(await InventoryMovement.count({ where: { itemId: id } })).toBe(0);
-    expect(await InventoryMovement.count({ where: { itemId: other.id } })).toBe(1);
-    expect((await send('delete', `/${id}`)).status).toBe(404);
-    expect((await move(id, 'in', 1)).status).toBe(404);
-    expect((await send('post', '', oil)).status).toBe(201);
-  });
-
   it('adjusts the stock with movements, newest first', async () => {
     const { id } = await create();
     expect((await move(id, 'in', 0.1)).body.data.item.stock).toBe(0.1);
@@ -117,7 +104,7 @@ describe('inventory', () => {
 });
 
 describe('inventory roles', () => {
-  it('lets an operator see the stock and register movements, but not create, edit or delete items', async () => {
+  it('lets an operator see the stock and register movements, but not create or edit items', async () => {
     const { id } = await create({ initialStock: 10 });
     const red = await logInAs('red', 'operator');
     expect((await send('get')).body.data).toHaveLength(1);
@@ -127,7 +114,6 @@ describe('inventory roles', () => {
 
     expect((await send('post', '', { ...oil, name: 'Otro' })).status).toBe(403);
     expect((await send('put', `/${id}`, { ...oil, minStock: 1 })).status).toBe(403);
-    expect((await send('delete', `/${id}`)).status).toBe(403);
     expect((await send('get')).body.data).toMatchObject([{ minStock: 20, stock: 12 }]);
   });
 
@@ -144,6 +130,27 @@ describe('inventory roles', () => {
     await red.update({ username: 'rojo' });
     expect((await send('put', `/${moved.id}`, { ...oil, minStock: 1 })).body.data.lastMovementBy).toBe('rojo');
     expect(await lastBy()).toEqual(['rojo', null]);
+  });
+
+  it('lets only an admin delete an item, keeping its history in the database', async () => {
+    const { id } = await create({ initialStock: 10 });
+    const admin = token;
+    await logInAs('red', 'operator');
+    expect((await send('delete', `/${id}`)).status).toBe(403);
+    expect((await send('get')).body.data).toHaveLength(1);
+
+    token = admin;
+    expect((await send('delete', `/${id}`)).status).toBe(200);
+    expect((await send('get')).body.data).toEqual([]);
+    for (const res of [await send('delete', `/${id}`), await send('put', `/${id}`, oil), await move(id, 'in', 1), await send('get', `/${id}/movements`)]) {
+      expect(res.status).toBe(404);
+    }
+    expect(await InventoryMovement.count({ where: { itemId: id } })).toBe(1);
+    expect((await InventoryItem.findByPk(id, { paranoid: false }))?.deletedBy).toBe('ana');
+
+    // El nombre queda libre, pero sigue sin poder repetirse entre los que existen.
+    expect((await send('post', '', oil)).status).toBe(201);
+    expect((await send('post', '', oil)).status).toBe(409);
   });
 
   it('keeps each movement linked to its account after a rename, and its name after a deletion', async () => {

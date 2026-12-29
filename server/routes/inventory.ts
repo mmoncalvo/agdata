@@ -53,7 +53,7 @@ inventoryRoutes.put('/:id', requireItemManager, asyncHandler(async (req, res) =>
 }));
 
 inventoryRoutes.delete('/:id', requireItemManager, asyncHandler(async (req, res) => {
-  await deleteItem(idOf(req));
+  await deleteItem(idOf(req), currentUser(req));
   ok(res, null);
 }));
 

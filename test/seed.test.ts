@@ -114,6 +114,13 @@ describe('seedIfEmpty', () => {
     expect(await InventoryItem.count()).toBe(items);
   });
 
+  it('does not reload the demo inventory after every item was deleted', async () => {
+    const item = await InventoryItem.create({ name: 'Propio', type: 'part', unit: 'unidad' });
+    await item.destroy();
+    await seedIfEmpty();
+    expect(await InventoryItem.count()).toBe(0);
+  });
+
   it('keeps an inventory that already has items', async () => {
     await InventoryItem.create({ name: 'Propio', type: 'part', unit: 'unidad' });
     await seedIfEmpty();

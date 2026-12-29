@@ -87,15 +87,10 @@ export async function updateItem(id: number, input: ItemInput): Promise<Item> {
   return readItem(id);
 }
 
-/** Elimina el ítem con todo su historial. */
-export async function deleteItem(id: number): Promise<void> {
-  await inTransaction(async (transaction) => {
-    // El bloqueo hace esperar a un movimiento simultáneo, para que no quede uno sin su ítem.
-    const item = await InventoryItem.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-    if (!item) throw new HttpError(404, 'Ese ítem no existe.');
-    await InventoryMovement.destroy({ where: { itemId: id }, transaction });
-    await item.destroy({ transaction });
-  });
+/** Lo saca del inventario. La fila y sus movimientos se conservan en la base. */
+export async function deleteItem(id: number, user: User): Promise<void> {
+  const [deleted] = await InventoryItem.update({ deletedAt: new Date(), deletedBy: user.username }, { where: { id } });
+  if (!deleted) throw new HttpError(404, 'Ese ítem no existe.');
 }
 
 export async function listMovements(id: number): Promise<Movement[]> {

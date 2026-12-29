@@ -193,7 +193,8 @@ export const DEMO_INVENTORY: SeedGroup[] = [
 
 /** Carga el ejemplo si no hay ningún ítem. Devuelve cuántos creó. */
 export async function seedInventoryIfEmpty(username: string, userId: string | null = null, now = Date.now()): Promise<number> {
-  if (await InventoryItem.count()) return 0;
+  // Los eliminados cuentan: vaciar el inventario a propósito no debe traer de vuelta el ejemplo.
+  if (await InventoryItem.count({ paranoid: false })) return 0;
   const daysAgo = (days: number) => new Date(now - days * 86_400_000);
   let created = 0;
 
