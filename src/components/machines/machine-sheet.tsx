@@ -49,19 +49,21 @@ function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Pro
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
         {photo && <img src={photo} alt={`Foto de ${machine.name}`} className="max-h-64 max-w-full rounded-lg border" />}
         {!machine.photoVersion && <MachineThumb machine={machine} className="size-48 rounded-lg [&>svg]:size-16" />}
-        {(onEdit || onDelete) && (
-          <div className="flex flex-wrap gap-2">
-            {onEdit && <Button variant="outline" onClick={() => onEdit(machine.id)}>Editar</Button>}
-            {onDelete && <Button variant="destructive" onClick={() => onDelete(machine.id)}>Eliminar</Button>}
-          </div>
-        )}
         {machine.notes && <p className="text-sm whitespace-pre-line">{machine.notes}</p>}
-        <div className="inline-flex rounded-md border p-0.5" role="group" aria-label="Datos de la máquina">
-          {(['mediciones', 'consumos'] as const).map((key) => (
-            <Button key={key} variant={section === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={section === key} onClick={() => setSection(key)}>
-              {{ mediciones: 'Mediciones', consumos: 'Consumos' }[key]}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-md border p-0.5" role="group" aria-label="Datos de la máquina">
+            {(['mediciones', 'consumos'] as const).map((key) => (
+              <Button key={key} variant={section === key ? 'secondary' : 'ghost'} size="sm" aria-pressed={section === key} onClick={() => setSection(key)}>
+                {{ mediciones: 'Mediciones', consumos: 'Consumos' }[key]}
+              </Button>
+            ))}
+          </div>
+          {(onEdit || onDelete) && (
+            <div className="flex gap-2">
+              {onEdit && <Button variant="outline" size="sm" onClick={() => onEdit(machine.id)}>Editar</Button>}
+              {onDelete && <Button variant="destructive" size="sm" onClick={() => onDelete(machine.id)}>Eliminar</Button>}
+            </div>
+          )}
         </div>
         {section === 'consumos' && <Consumption machineId={machine.id} />}
         {section === 'mediciones' && (machine.vehicle ? <Readings row={row} /> : <p className="text-sm text-muted-foreground">Esta máquina no recibe datos de SmartWay.</p>)}
