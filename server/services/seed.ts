@@ -1,13 +1,14 @@
 // Datos iniciales. Usuario de una base sin cuentas: admin / admin en SQLite (desarrollo y demo). En Postgres la
 // contraseña sale de ADMIN_PASSWORD: nunca una conocida en un sitio publicado.
-// Operadores de ejemplo (red / red123, green / green123, blue / blue123): en Postgres la
-// contraseña sale de DEMO_USERS_PASSWORD, por la misma razón. Al crearlos registran algunos movimientos de ejemplo.
+// Operadores de ejemplo (red / red123, green / green123, blue / blue123), con algunos movimientos a su nombre: igual en
+// SQLite y en Postgres por decisión del dueño, si no hay ningún operador. Hay que cambiarles la contraseña antes de usar
+// el sitio en serio.
 // Inventario de ejemplo: igual en SQLite y en Postgres, solo si el inventario está vacío.
 import { UniqueConstraintError } from 'sequelize';
 import { config } from '../config.js';
 import { InventoryItem, User } from '../models/index.js';
 import { seedInventoryIfEmpty, seedOperatorMovements } from './seedInventory.js';
-import { MIN_PASSWORD_LENGTH, saveUser } from './users.js';
+import { saveUser } from './users.js';
 
 const USERNAME = 'admin';
 const DEMO_PASSWORD = 'admin';
@@ -44,24 +45,15 @@ async function seedUser() {
 
 /** También en una base que ya tenía al admin de antes de los roles. Devuelve las cuentas que creó. */
 async function seedOperators(): Promise<User[]> {
-  if (await User.count({ where: { role: 'operator' } })) return [];
-  const shared = config.demoUsersPassword;
-  if (!shared && config.database.dialect !== 'sqlite') {
-    console.warn('[seed] Demo operators not created: set DEMO_USERS_PASSWORD and restart');
-    return [];
-  }
-  if (shared && shared.length < MIN_PASSWORD_LENGTH) {
-    console.warn(`[seed] Demo operators not created: DEMO_USERS_PASSWORD needs at least ${MIN_PASSWORD_LENGTH} characters`);
-    return [];
-  }
-
+  // Sin ninguna cuenta falta el admin: se espera, porque seedUser solo lo crea en una base sin cuentas.
+  if (!(await User.count()) || (await User.count({ where: { role: 'operator' } }))) return [];
   const created: User[] = [];
   for (const username of DEMO_OPERATORS) {
     // Una cuenta que ya existe con ese nombre no se toca.
     if (await User.count({ where: { username } })) continue;
-    await saveUser(username, shared || `${username}123`, { allowWeakPassword: !shared, role: 'operator' });
+    await saveUser(username, `${username}123`, { allowWeakPassword: true, role: 'operator' });
     created.push((await User.findOne({ where: { username } }))!);
-    console.log(`[seed] User created: ${username} ${shared ? '(password from DEMO_USERS_PASSWORD)' : `/ ${username}123`}`);
+    console.log(`[seed] User created: ${username} / ${username}123`);
   }
   return created;
 }

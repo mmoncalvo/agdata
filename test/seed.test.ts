@@ -5,6 +5,7 @@ import { InventoryItem, InventoryMovement, User } from '../server/models/index.j
 import { quantityError, stockStatus, validateItem } from '../shared/inventory.js';
 import { listItems, listMovements } from '../server/services/inventory.js';
 import { seedIfEmpty } from '../server/services/seed.js';
+import { seedInventoryIfEmpty } from '../server/services/seedInventory.js';
 import { checkCredentials, saveUser } from '../server/services/users.js';
 
 const sqlite = config.database;
@@ -14,7 +15,6 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   config.database = sqlite;
   config.adminPassword = '';
-  config.demoUsersPassword = '';
   await initDb({ reset: true });
 });
 
@@ -48,7 +48,7 @@ describe('seedIfEmpty', () => {
     expect(await User.count({ where: { username: 'admin' } })).toBe(0);
   });
 
-  it('never creates the known password on Postgres', async () => {
+  it('never creates the known admin password on Postgres', async () => {
     config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
     await seedIfEmpty();
     expect(await User.count()).toBe(0);
@@ -61,24 +61,18 @@ describe('seedIfEmpty', () => {
     config.adminPassword = 'una clave larga';
     await seedIfEmpty();
     expect((await checkCredentials('admin', 'una clave larga'))?.role).toBe('admin');
-    expect(await User.count()).toBe(1);
+    expect(await User.count()).toBe(4);
   });
 
-  it('creates the operators on an existing Postgres database only with a password from the environment', async () => {
-    config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
-    config.adminPassword = 'una clave larga';
-    await seedIfEmpty();
-    config.demoUsersPassword = 'corta';
-    await seedIfEmpty();
-    expect(await User.count()).toBe(1);
-
+  it('adds the operators and their movements to a database that already has the demo inventory, only once', async () => {
+    await saveUser('admin', 'una clave larga', { role: 'admin' });
+    await seedInventoryIfEmpty('admin');
     const before = await InventoryMovement.count();
-    config.demoUsersPassword = 'clave de operadores';
+    config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
     await seedIfEmpty();
     await seedIfEmpty();
-    expect(await checkCredentials('red', 'red123')).toBeNull();
     for (const name of ['red', 'green', 'blue']) {
-      const user = await checkCredentials(name, 'clave de operadores');
+      const user = await checkCredentials(name, `${name}123`);
       expect(user?.role).toBe('operator');
       expect(await InventoryMovement.count({ where: { userId: user!.id } })).toBe(2);
     }

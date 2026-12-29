@@ -4,7 +4,7 @@ import type { Role } from '../../shared/roles.js';
 import { User } from '../models/index.js';
 
 export const BCRYPT_COST = 12;
-export const MIN_PASSWORD_LENGTH = 10;
+const MIN_PASSWORD_LENGTH = 10;
 // Hash fijo (mismo costo) para comparar aunque el usuario no exista y no revelar cuáles existen por el tiempo de respuesta.
 const DUMMY_HASH = '$2b$12$tIw4EXiHObqO9ms/NAFp.OHqH4MmJT5hwu7RKQTRW2G7QS3lm/IhC';
 

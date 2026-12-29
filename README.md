@@ -80,7 +80,7 @@ Las reglas de los formularios, las unidades y las categorías sugeridas están e
 
 Al arrancar con una base sin cuentas, el servidor crea el usuario `admin`. En SQLite la contraseña es `admin`, solo para desarrollo y demo. En Postgres sale de `ADMIN_PASSWORD`; si falta, no se crea y hay que usar `npm run user -- set admin admin`.
 
-Si no hay ningún operador, también crea `red`, `green` y `blue`, con algunas entradas y salidas de ejemplo a su nombre. En SQLite la contraseña es el color más `123`. En Postgres es la de `DEMO_USERS_PASSWORD` (al menos 10 caracteres), la misma para los tres; si falta, no se crean: el repositorio es público y una contraseña escrita en el código dejaría entrar a cualquiera.
+Si no hay ningún operador, también crea `red`, `green` y `blue`, con el color más `123` como contraseña y algunas entradas y salidas de ejemplo a su nombre. Funciona igual en SQLite y en Postgres. Esas contraseñas son públicas: antes de usar el sitio en serio hay que cambiarlas con `npm run user -- set <usuario>`.
 
 Si el inventario está vacío, también carga insumos y repuestos de ejemplo con sus movimientos (`server/services/seedInventory.ts`). Funciona igual en SQLite y en Postgres. Si ya hay algún ítem no agrega nada.
 
