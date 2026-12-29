@@ -46,7 +46,7 @@ function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Pro
         <SheetDescription>{facts.join(' · ')}</SheetDescription>
       </SheetHeader>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-        {photo && <img src={photo} alt={`Foto de ${machine.name}`} className="max-h-64 w-full rounded-lg border bg-muted object-contain" />}
+        {photo && <img src={photo} alt={`Foto de ${machine.name}`} className="max-h-64 max-w-full rounded-lg border" />}
         {(onEdit || onDelete) && (
           <div className="flex flex-wrap gap-2">
             {onEdit && <Button variant="outline" onClick={() => onEdit(machine.id)}>Editar</Button>}
