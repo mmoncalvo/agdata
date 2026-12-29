@@ -52,9 +52,9 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   next();
 });
 
-/** Exige un rol que pueda crear y editar ítems. Va después de requireAuth. */
+/** Exige un rol que pueda crear, editar y eliminar ítems. Va después de requireAuth. */
 export const requireItemManager: RequestHandler = (req, _res, next) => {
-  next(canManageItems(currentUser(req).role) ? undefined : new HttpError(403, 'Solo un administrador puede crear o editar ítems.'));
+  next(canManageItems(currentUser(req).role) ? undefined : new HttpError(403, 'Solo un administrador puede crear, editar o eliminar ítems.'));
 };
 
 // EventSource no puede enviar la cabecera Authorization, y el token en la URL quedaría en los registros.

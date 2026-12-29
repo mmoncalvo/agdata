@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { quantityError, validateItem, validateMovement, type ItemInput, type MovementInput } from '../../shared/inventory.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
 import { currentUser, requireItemManager } from '../middleware/requireAuth.js';
-import { createItem, listItems, listMovements, registerMovement, updateItem } from '../services/inventory.js';
+import { createItem, deleteItem, listItems, listMovements, registerMovement, updateItem } from '../services/inventory.js';
 import { ok } from '../services/response.js';
 
 export const inventoryRoutes = Router();
@@ -50,6 +50,11 @@ inventoryRoutes.put('/:id', requireItemManager, asyncHandler(async (req, res) =>
   const input = itemInput(bodyOf(req));
   reject(validateItem(input));
   ok(res, await updateItem(idOf(req), input));
+}));
+
+inventoryRoutes.delete('/:id', requireItemManager, asyncHandler(async (req, res) => {
+  await deleteItem(idOf(req));
+  ok(res, null);
 }));
 
 inventoryRoutes.get('/:id/movements', asyncHandler(async (req, res) => ok(res, await listMovements(idOf(req)))));

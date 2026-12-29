@@ -14,12 +14,13 @@ interface Props {
   item: InventoryItem | undefined;
   onClose: () => void;
   onMove: (id: number) => void;
-  /** Sin definir si la cuenta no puede editar ítems. */
+  /** Sin definir si la cuenta no puede editar ni eliminar ítems. */
   onEdit?: (id: number) => void;
+  onDelete?: (id: number) => void;
 }
 
 /** Detalle de un ítem con su historial de movimientos. */
-export function ItemSheet({ item, onClose, onMove, onEdit }: Props) {
+export function ItemSheet({ item, onClose, onMove, onEdit, onDelete }: Props) {
   return (
     <Sheet open={!!item} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
@@ -37,7 +38,8 @@ export function ItemSheet({ item, onClose, onMove, onEdit }: Props) {
                 </p>
                 {item.minStock > 0 && <p className="text-sm text-muted-foreground">Mínimo: {formatQuantity(item.minStock)}</p>}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                {onDelete && <Button variant="destructive" onClick={() => onDelete(item.id)}>Eliminar</Button>}
                 {onEdit && <Button variant="outline" onClick={() => onEdit(item.id)}>Editar</Button>}
                 <Button onClick={() => onMove(item.id)}>Registrar movimiento</Button>
               </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTable } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 import { ITEM_TYPES, stockStatus, type InventoryItem, type ItemType } from '@shared/inventory';
@@ -15,7 +15,7 @@ const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 const PAGE_SIZE = 20;
 
 /** Listado del inventario con búsqueda, filtros por tipo, usuario y stock bajo, orden y páginas. */
-export function InventoryTable({ items, onSelect, onMove, onEdit }: { items: InventoryItem[] } & ItemActions) {
+export function InventoryTable({ items, onSelect, onMove, onEdit, onDelete }: { items: InventoryItem[] } & ItemActions) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState<ItemType | null>(null);
   const [onlyLow, setOnlyLow] = useState(false);
@@ -39,7 +39,7 @@ export function InventoryTable({ items, onSelect, onMove, onEdit }: { items: Inv
       ),
     [items, type, onlyLow, users, search],
   );
-  const columns = useMemo(() => createColumns({ onSelect, onMove, onEdit }), [onSelect, onMove, onEdit]);
+  const columns = useMemo(() => createColumns({ onSelect, onMove, onEdit, onDelete }), [onSelect, onMove, onEdit, onDelete]);
 
   const table = useTable({
     features,
@@ -53,6 +53,11 @@ export function InventoryTable({ items, onSelect, onMove, onEdit }: { items: Inv
   const { rows } = table.getRowModel();
   const pageCount = Math.max(1, table.getPageCount());
   const { pageIndex } = table.state.pagination;
+
+  // Al eliminar el único ítem de la última página, esa página deja de existir.
+  useEffect(() => {
+    if (pageIndex >= pageCount) table.setPageIndex(pageCount - 1);
+  }, [table, pageIndex, pageCount]);
 
   /** Al filtrar se vuelve a la primera página, porque la actual puede dejar de existir. */
   const filter = (apply: () => void) => () => {

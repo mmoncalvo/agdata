@@ -4,5 +4,5 @@ export type Role = keyof typeof ROLES;
 
 export const isRole = (value: unknown): value is Role => typeof value === 'string' && Object.hasOwn(ROLES, value);
 
-/** Crear y editar ítems. Ver el inventario y registrar entradas y salidas lo puede hacer cualquier cuenta. */
+/** Crear, editar y eliminar ítems. Ver el inventario y registrar entradas y salidas lo puede hacer cualquier cuenta. */
 export const canManageItems = (role: Role) => role === 'admin';

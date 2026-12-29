@@ -17,7 +17,7 @@ async function logInAs(username: string, role: Role) {
   return user;
 }
 
-const send = (method: 'get' | 'post' | 'put', path = '', body?: object) =>
+const send = (method: 'get' | 'post' | 'put' | 'delete', path = '', body?: object) =>
   request(app)[method](`/api/inventory${path}`).set('Authorization', `Bearer ${token}`).send(body);
 
 const oil = { name: 'Aceite 15W40', type: 'supply', category: 'Lubricantes', unit: 'litro', minStock: 20, location: 'Depósito central' };
@@ -71,6 +71,19 @@ describe('inventory', () => {
     expect((await send('put', '/12345', oil)).status).toBe(404);
   });
 
+  it('deletes an item with its history, and nothing else', async () => {
+    const { id } = await create({ initialStock: 10 });
+    const other = await create({ name: 'Otro', initialStock: 3 });
+    const res = await send('delete', `/${id}`);
+    expect([res.status, res.body]).toEqual([200, { success: true, data: null }]);
+    expect((await send('get')).body.data).toEqual([other]);
+    expect(await InventoryMovement.count({ where: { itemId: id } })).toBe(0);
+    expect(await InventoryMovement.count({ where: { itemId: other.id } })).toBe(1);
+    expect((await send('delete', `/${id}`)).status).toBe(404);
+    expect((await move(id, 'in', 1)).status).toBe(404);
+    expect((await send('post', '', oil)).status).toBe(201);
+  });
+
   it('adjusts the stock with movements, newest first', async () => {
     const { id } = await create();
     expect((await move(id, 'in', 0.1)).body.data.item.stock).toBe(0.1);
@@ -104,7 +117,7 @@ describe('inventory', () => {
 });
 
 describe('inventory roles', () => {
-  it('lets an operator see the stock and register movements, but not create or edit items', async () => {
+  it('lets an operator see the stock and register movements, but not create, edit or delete items', async () => {
     const { id } = await create({ initialStock: 10 });
     const red = await logInAs('red', 'operator');
     expect((await send('get')).body.data).toHaveLength(1);
@@ -114,6 +127,7 @@ describe('inventory roles', () => {
 
     expect((await send('post', '', { ...oil, name: 'Otro' })).status).toBe(403);
     expect((await send('put', `/${id}`, { ...oil, minStock: 1 })).status).toBe(403);
+    expect((await send('delete', `/${id}`)).status).toBe(403);
     expect((await send('get')).body.data).toMatchObject([{ minStock: 20, stock: 12 }]);
   });
 

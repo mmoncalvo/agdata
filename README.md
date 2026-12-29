@@ -64,13 +64,14 @@ test/              Tests
 
 `/inventario` lista los insumos y repuestos. Cada ítem pertenece a un solo depósito: el mismo producto en dos depósitos son dos ítems.
 
-El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. La columna Usuario del listado, y su filtro, muestran quién hizo el último movimiento de cada ítem. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza.
+El stock no se edita a mano: cambia con entradas y salidas, que quedan en el historial con fecha, usuario y detalle. La columna Usuario del listado, y su filtro, muestran quién hizo el último movimiento de cada ítem. Cada movimiento queda relacionado con la cuenta que lo registró: si cambia de nombre, el historial muestra el nuevo; si se elimina, conserva el que tenía. Los movimientos no se editan ni se borran sueltos; un error se corrige con otro movimiento. Una salida mayor que el stock se rechaza. Eliminar un ítem pide confirmación y borra también su historial.
 
 | Ruta | Qué hace |
 | --- | --- |
 | `GET /api/inventory` | Todos los ítems con su stock |
 | `POST /api/inventory` | Crea un ítem (solo administradores); `initialStock` queda como primera entrada |
 | `PUT /api/inventory/:id` | Edita los datos del ítem, no el stock (solo administradores) |
+| `DELETE /api/inventory/:id` | Elimina el ítem y su historial (solo administradores) |
 | `GET /api/inventory/:id/movements` | Historial, del más nuevo al más viejo |
 | `POST /api/inventory/:id/movements` | Registra una entrada (`in`) o salida (`out`) y ajusta el stock |
 
@@ -90,7 +91,7 @@ Solo quien tiene cuenta puede ver `/vehicles` y consultar `/api/smartway`. No ha
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| `admin` (Administrador) | Todo, incluido crear y editar ítems del inventario |
+| `admin` (Administrador) | Todo, incluido crear, editar y eliminar ítems del inventario |
 | `operator` (Operador) | Ver los vehículos y el inventario, y registrar entradas y salidas |
 
 Los roles están en `shared/roles.ts` y los hace cumplir el servidor. Las cuentas creadas antes de que existieran los roles quedan como administradores.

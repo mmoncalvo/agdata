@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Package, Plus, TriangleAlert } from 'lucide-react';
 import type { InventoryItem } from '@shared/inventory';
 import { canManageItems } from '@shared/roles';
+import { DeleteItemDialog } from '@/components/inventory/delete-item-dialog';
 import { InventoryTable } from '@/components/inventory/inventory-table';
 import { ItemDialog } from '@/components/inventory/item-dialog';
 import { ItemSheet } from '@/components/inventory/item-sheet';
@@ -13,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
 
-/** Inventario de insumos y repuestos: listado, alta y edición, y movimientos de stock. */
+/** Inventario de insumos y repuestos: listado, alta, edición y borrado, y movimientos de stock. */
 export default function Inventory() {
   const { user } = useAuth();
   const canManage = !!user && canManageItems(user.role);
@@ -21,6 +22,7 @@ export default function Inventory() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [movingId, setMovingId] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | 'new' | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const find = (id: number | null) => items?.find((item) => item.id === id);
 
   const onSaved = (saved: InventoryItem) =>
@@ -28,6 +30,8 @@ export default function Inventory() {
       const others = (current ?? []).filter((item) => item.id !== saved.id);
       return [...others, saved].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
     });
+
+  const onDeleted = (id: number) => setData((current) => current && current.filter((item) => item.id !== id));
 
   return (
     <div className="space-y-6">
@@ -65,11 +69,12 @@ export default function Inventory() {
           )}
         </Empty>
       )}
-      {!!items?.length && <InventoryTable items={items} onSelect={setSelectedId} onMove={setMovingId} onEdit={canManage ? setEditing : undefined} />}
+      {!!items?.length && <InventoryTable items={items} onSelect={setSelectedId} onMove={setMovingId} onEdit={canManage ? setEditing : undefined} onDelete={canManage ? setDeletingId : undefined} />}
 
-      <ItemSheet item={find(selectedId)} onClose={() => setSelectedId(null)} onMove={setMovingId} onEdit={canManage ? setEditing : undefined} />
+      <ItemSheet item={find(selectedId)} onClose={() => setSelectedId(null)} onMove={setMovingId} onEdit={canManage ? setEditing : undefined} onDelete={canManage ? setDeletingId : undefined} />
       <MovementDialog item={find(movingId)} onClose={() => setMovingId(null)} onSaved={onSaved} />
       <ItemDialog target={editing === 'new' ? 'new' : (find(editing) ?? null)} items={items ?? []} onClose={() => setEditing(null)} onSaved={onSaved} />
+      <DeleteItemDialog item={find(deletingId)} onClose={() => setDeletingId(null)} onDeleted={onDeleted} />
     </div>
   );
 }

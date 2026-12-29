@@ -1,5 +1,5 @@
 import { createColumnHelper, createPaginatedRowModel, createSortedRowModel, rowPaginationFeature, rowSortingFeature, tableFeatures } from '@tanstack/react-table';
-import { ArrowRightLeft, Pencil } from 'lucide-react';
+import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react';
 import { ITEM_TYPES, unitFor, type InventoryItem } from '@shared/inventory';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,11 +19,12 @@ const byText = (a: { getValue: (id: string) => unknown }, b: { getValue: (id: st
 export interface ItemActions {
   onSelect: (id: number) => void;
   onMove: (id: number) => void;
-  /** Sin definir si la cuenta no puede editar ítems. */
+  /** Sin definir si la cuenta no puede editar ni eliminar ítems. */
   onEdit?: (id: number) => void;
+  onDelete?: (id: number) => void;
 }
 
-export const createColumns = ({ onSelect, onMove, onEdit }: ItemActions) =>
+export const createColumns = ({ onSelect, onMove, onEdit, onDelete }: ItemActions) =>
   helper.columns([
     helper.accessor('name', {
       header: 'Ítem',
@@ -83,6 +84,7 @@ export const createColumns = ({ onSelect, onMove, onEdit }: ItemActions) =>
           {/* En pantallas chicas queda solo el ícono, para que entren todas las columnas. */}
           <Button variant="outline" size="sm" title="Registrar movimiento" onClick={() => onMove(row.original.id)}><ArrowRightLeft /> <span className="sr-only 2xl:not-sr-only">Movimiento</span></Button>
           {onEdit && <Button variant="ghost" size="icon-sm" aria-label={`Editar ${row.original.name}`} title="Editar" onClick={() => onEdit(row.original.id)}><Pencil /></Button>}
+          {onDelete && <Button variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Eliminar ${row.original.name}`} title="Eliminar" onClick={() => onDelete(row.original.id)}><Trash2 /></Button>}
         </span>
       ),
     }),
