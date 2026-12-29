@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search, TriangleAlert } from 'lucide-react';
-import type { Fault, SmartwayFaults } from '@shared/types';
+import type { Fault, SmartwayFaults, Vehicle } from '@shared/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDate, matches } from '@/lib/format';
 import { VehicleFilter } from './vehicle-filter';
+import { VehicleMapView } from './vehicle-map-view';
+import type { VehicleView } from './vehicles-table';
 import { SortHead, useSort } from './sortable';
 
 const COLUMNS = [
@@ -24,8 +26,8 @@ const valueOf = (f: Fault, key: string) => (key === 'active' ? Number(f.active) 
 /** Orden por defecto: activas primero, después por fecha. */
 const byDefault = (a: Fault, b: Fault) => Number(b.active) - Number(a.active) || (b.date ?? '').localeCompare(a.date ?? '');
 
-/** Fallas de SmartWay. Los datos los carga la página /vehicles. */
-export function FaultsTable({ report, error, loading, vehicleNames }: { report: SmartwayFaults | null; error: string | null; loading: boolean; vehicleNames: string[] }) {
+/** Fallas de SmartWay, en tabla o en mapa (los vehículos con fallas que pasan los filtros). Los datos los carga la página /vehicles. */
+export function FaultsTable({ report, error, loading, vehicles, view }: { report: SmartwayFaults | null; error: string | null; loading: boolean; vehicles: Vehicle[]; view: VehicleView }) {
   const [search, setSearch] = useState('');
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const faults = report?.faults ?? null;
@@ -37,6 +39,10 @@ export function FaultsTable({ report, error, loading, vehicleNames }: { report: 
     [faults, search, selectedNames],
   );
   const { sorted, sort, toggle } = useSort(filtered, valueOf);
+  const withFaults = useMemo(() => {
+    const ids = new Set(filtered.map((f) => f.vehicleId));
+    return vehicles.filter((v) => ids.has(v.id));
+  }, [filtered, vehicles]);
 
   if (error) {
     return (
@@ -63,38 +69,42 @@ export function FaultsTable({ report, error, loading, vehicleNames }: { report: 
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input type="search" placeholder="Buscar por nombre de máquina…" aria-label="Nombre de la máquina" className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <VehicleFilter names={vehicleNames} selected={selectedNames} onChange={setSelectedNames} />
+        <VehicleFilter names={vehicles.map((v) => v.name)} selected={selectedNames} onChange={setSelectedNames} />
       </div>
-      <div className="overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {COLUMNS.map((c) => (
-                <SortHead key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggle} />
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sorted.length === 0 && (
+      {view === 'map' ? (
+        <VehicleMapView vehicles={withFaults} />
+      ) : (
+        <div className="overflow-x-auto rounded-md border">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={COLUMNS.length} className="h-24 text-center text-muted-foreground">Sin fallas.</TableCell>
+                {COLUMNS.map((c) => (
+                  <SortHead key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggle} />
+                ))}
               </TableRow>
-            )}
-            {sorted.map((f, i) => (
-              <TableRow key={`${f.vehicleId}-${f.code}-${f.date}-${i}`}>
-                <TableCell className="font-medium">{f.vehicleName}</TableCell>
-                <TableCell>{f.module || '-'}</TableCell>
-                <TableCell>{f.code}</TableCell>
-                <TableCell>{f.description || '-'}</TableCell>
-                <TableCell>
-                  <Badge variant={f.active ? 'destructive' : 'secondary'}>{f.active ? 'Activa' : 'Inactiva'}</Badge>
-                </TableCell>
-                <TableCell>{f.date ? formatDate(f.date) : '-'}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+            </TableHeader>
+            <TableBody>
+              {sorted.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={COLUMNS.length} className="h-24 text-center text-muted-foreground">Sin fallas.</TableCell>
+                </TableRow>
+              )}
+              {sorted.map((f, i) => (
+                <TableRow key={`${f.vehicleId}-${f.code}-${f.date}-${i}`}>
+                  <TableCell className="font-medium">{f.vehicleName}</TableCell>
+                  <TableCell>{f.module || '-'}</TableCell>
+                  <TableCell>{f.code}</TableCell>
+                  <TableCell>{f.description || '-'}</TableCell>
+                  <TableCell>
+                    <Badge variant={f.active ? 'destructive' : 'secondary'}>{f.active ? 'Activa' : 'Inactiva'}</Badge>
+                  </TableCell>
+                  <TableCell>{f.date ? formatDate(f.date) : '-'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   );
 }

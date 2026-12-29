@@ -51,7 +51,6 @@ export default function Vehicles() {
               </Button>
             ))}
           </div>
-          {section === 'estado' && (
           <Button
             variant="outline"
             size="icon"
@@ -61,7 +60,6 @@ export default function Vehicles() {
           >
             {view === 'table' ? <MapIcon /> : <List />}
           </Button>
-          )}
         </div>
       </div>
 
@@ -90,8 +88,8 @@ export default function Vehicles() {
         </Empty>
       )}
       {section === 'estado' && vehicles.length > 0 && <VehiclesTable vehicles={vehicles} view={view} changedIds={changedIds} />}
-      {section === 'resumen' && vehicles.length > 0 && <SummaryTable vehicles={vehicles} changedIds={changedIds} />}
-      {section === 'fallas' && <FaultsTable report={live?.faults.data ?? null} error={live?.faults.error ?? null} loading={loading} vehicleNames={vehicles.map((v) => v.name)} />}
+      {section === 'resumen' && vehicles.length > 0 && <SummaryTable vehicles={vehicles} view={view} changedIds={changedIds} />}
+      {section === 'fallas' && <FaultsTable report={live?.faults.data ?? null} error={live?.faults.error ?? null} loading={loading} vehicles={vehicles} view={view} />}
     </div>
   );
 }

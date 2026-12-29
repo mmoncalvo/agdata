@@ -6,6 +6,8 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components
 import { matches } from '@/lib/format';
 import { LastMessage } from './freshness';
 import { VehicleFilter } from './vehicle-filter';
+import { VehicleMapView } from './vehicle-map-view';
+import type { VehicleView } from './vehicles-table';
 import { SortHead, useSort } from './sortable';
 
 const dash = (value: string | null | undefined) => value || '-';
@@ -32,8 +34,8 @@ const valueOf = (v: Vehicle, key: string) => {
   return v.summary[key as keyof Vehicle['summary']];
 };
 
-/** Resumen de flota: una fila por vehículo, con las columnas de la vista Resumen del panel. */
-export function SummaryTable({ vehicles, changedIds }: { vehicles: Vehicle[]; changedIds: ReadonlySet<number> }) {
+/** Resumen de flota: una fila por vehículo, con las columnas de la vista Resumen del panel, o el mapa con los mismos filtros. */
+export function SummaryTable({ vehicles, view, changedIds }: { vehicles: Vehicle[]; view: VehicleView; changedIds: ReadonlySet<number> }) {
   const [search, setSearch] = useState('');
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const filtered = useMemo(
@@ -54,40 +56,44 @@ export function SummaryTable({ vehicles, changedIds }: { vehicles: Vehicle[]; ch
         </div>
         <VehicleFilter names={vehicles.map((v) => v.name)} selected={selectedNames} onChange={setSelectedNames} />
       </div>
-      <div className="overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {COLUMNS.map((c) => (
-                <SortHead key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggle} />
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sorted.length === 0 && (
+      {view === 'map' ? (
+        <VehicleMapView vehicles={filtered} />
+      ) : (
+        <div className="overflow-x-auto rounded-md border">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={COLUMNS.length} className="h-24 text-center text-muted-foreground">Sin resultados.</TableCell>
+                {COLUMNS.map((c) => (
+                  <SortHead key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={toggle} />
+                ))}
               </TableRow>
-            )}
-            {sorted.map((v) => (
-              <TableRow key={v.id} data-changed={changedIds.has(v.id) || undefined} className="transition-colors duration-1000 data-changed:bg-success/15">
-                <TableCell className="font-medium">{v.name}</TableCell>
-                <TableCell>{dash(v.summary.plate)}</TableCell>
-                <TableCell>{dash(v.summary.norm)}</TableCell>
-                <TableCell>{dash(v.summary.vin)}</TableCell>
-                <TableCell><LastMessage vehicle={v} /></TableCell>
-                <TableCell>{dash(v.summary.state)}</TableCell>
-                <TableCell>{dash(v.summary.speed)}</TableCell>
-                <TableCell className="max-w-xs truncate">{dash(v.location)}</TableCell>
-                <TableCell>{dash(v.summary.humidity)}</TableCell>
-                <TableCell>{dash(v.summary.yield)}</TableCell>
-                <TableCell>{dash(v.summary.distance)}</TableCell>
-                <TableCell>{dash(v.summary.hours)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+            </TableHeader>
+            <TableBody>
+              {sorted.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={COLUMNS.length} className="h-24 text-center text-muted-foreground">Sin resultados.</TableCell>
+                </TableRow>
+              )}
+              {sorted.map((v) => (
+                <TableRow key={v.id} data-changed={changedIds.has(v.id) || undefined} className="transition-colors duration-1000 data-changed:bg-success/15">
+                  <TableCell className="font-medium">{v.name}</TableCell>
+                  <TableCell>{dash(v.summary.plate)}</TableCell>
+                  <TableCell>{dash(v.summary.norm)}</TableCell>
+                  <TableCell>{dash(v.summary.vin)}</TableCell>
+                  <TableCell><LastMessage vehicle={v} /></TableCell>
+                  <TableCell>{dash(v.summary.state)}</TableCell>
+                  <TableCell>{dash(v.summary.speed)}</TableCell>
+                  <TableCell className="max-w-xs truncate">{dash(v.location)}</TableCell>
+                  <TableCell>{dash(v.summary.humidity)}</TableCell>
+                  <TableCell>{dash(v.summary.yield)}</TableCell>
+                  <TableCell>{dash(v.summary.distance)}</TableCell>
+                  <TableCell>{dash(v.summary.hours)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   );
 }
