@@ -2,7 +2,16 @@
 
 Relevamiento del 2026-12-29. Todavía no hay nada implementado. Las preguntas de la sección 5 están abiertas; el flujo y el modelo están escritos suponiendo la opción recomendada en cada una.
 
-**Idea central:** la máquina pasa a ser un registro propio de Agdata. SmartWay deja de ser "la lista de vehículos" y pasa a ser una fuente de datos que se asigna a una máquina. El inventario apunta a la máquina, nunca a SmartWay.
+## Vehículo y máquina
+
+En la realidad son lo mismo: el mismo tractor o la misma cosechadora. Se usan dos palabras solo para distinguir de dónde sale el dato.
+
+| Palabra | Qué es | Quién la escribe |
+| --- | --- | --- |
+| **Vehículo** | Lo que informa SmartWay, con su nomenclatura: id, ubicación, mediciones y fallas. | SmartWay. No se edita en Agdata. |
+| **Máquina** | Lo que la empresa administra en Agdata: nombre, foto, tipo y consumos de inventario. | Los usuarios. |
+
+Cada máquina puede apuntar a su vehículo de SmartWay. Se guardan por separado para que una actualización de SmartWay no pise el nombre ni la foto. El inventario apunta siempre a la máquina, nunca al vehículo.
 
 ## 1. Requerimientos
 
@@ -12,7 +21,7 @@ Relevamiento del 2026-12-29. Todavía no hay nada implementado. Las preguntas de
 
 | N.º | Requerimiento | Origen |
 | --- | --- | --- |
-| M1 | Agregar, ver, editar y eliminar máquinas o vehículos desde el sistema (CRUD). | Pedido |
+| M1 | Agregar, ver, editar y eliminar máquinas desde el sistema (CRUD). | Pedido |
 | M2 | Las máquinas tienen su propio modelo de datos, separado de los sistemas de terceros. | Pedido |
 | M3 | Cada máquina tiene un nombre que se puede editar. | Pedido |
 | M4 | Cada máquina puede tener una imagen, que se puede sacar con la cámara, para reconocerla fácil. | Pedido |
@@ -27,20 +36,22 @@ Relevamiento del 2026-12-29. Todavía no hay nada implementado. Las preguntas de
 | N.º | Requerimiento | Origen |
 | --- | --- | --- |
 | D1 | Los datos de sistemas de terceros, como SmartWay, se asignan a cada máquina. | Pedido |
-| D2 | SmartWay es el primero; el modelo admite otros sin cambiar la máquina ni el inventario. | Pedido |
+| D2 | La empresa usa varios sistemas de seguimiento. SmartWay es el primero; el modelo admite otros sin cambiar la máquina ni el inventario. | Pedido |
 | D3 | El nombre y la foto de Agdata mandan: una actualización de SmartWay nunca los pisa. El nombre de SmartWay se ve como referencia. | Propuesto, se desprende de M3 |
 | D4 | Un vehículo de SmartWay pertenece a una sola máquina a la vez. | Propuesto |
-| D5 | Si SmartWay falla o quita el vehículo de la cuenta, la máquina, su foto y sus consumos siguen. | Propuesto |
+| D5 | Los datos externos generan las máquinas: un vehículo nuevo de SmartWay crea la suya. | Pedido |
+| D6 | Si SmartWay falla o quita el vehículo de la cuenta, la máquina, su foto y sus consumos siguen. | Propuesto |
 
 ### Salidas de inventario
 
 | N.º | Requerimiento | Origen |
 | --- | --- | --- |
 | S1 | Una salida se asigna a una máquina del sistema. Ejemplo: salen 10 litros de aceite de motor para una cosechadora. | Pedido |
-| S2 | La máquina se elige de una lista con nombre y foto, no se escribe a mano. | Propuesto, se desprende de S1 y M4 |
-| S3 | El movimiento sigue guardando quién lo registró. | Pedido, ya existe |
-| S4 | Desde la máquina se ve todo lo que consumió, y desde el ítem, a qué máquina fue cada salida. | Propuesto |
-| S5 | Los movimientos no se editan. Si se eligió mal la máquina, se registra una entrada como devolución de esa máquina y una salida nueva para la correcta. | Propuesto, sigue la regla actual |
+| S2 | La mayoría de las salidas van a una máquina, pero algunas no: se tiene que poder registrar una salida sin máquina. | Pedido |
+| S3 | La máquina se elige de una lista con nombre y foto, no se escribe a mano. | Propuesto, se desprende de S1 y M4 |
+| S4 | El movimiento sigue guardando quién lo registró. | Pedido, ya existe |
+| S5 | Desde la máquina se ve todo lo que consumió, y desde el ítem, a qué máquina fue cada salida. | Propuesto |
+| S6 | Los movimientos no se editan. Si se eligió mal la máquina, se registra una entrada como devolución de esa máquina y una salida nueva para la correcta. | Propuesto, sigue la regla actual |
 
 ## 2. Flujo de usuario
 
@@ -53,12 +64,11 @@ Relevamiento del 2026-12-29. Todavía no hay nada implementado. Las preguntas de
 
 ### Alta desde SmartWay
 
-1. El servidor consulta SmartWay como hoy. Los vehículos sin máquina aparecen en un aviso: "Hay vehículos de SmartWay sin asignar".
-2. Para cada uno, el administrador elige **Crear máquina**, con el nombre y la matrícula ya completados, o **Asignar a una existente**.
-3. **Agregar todos** crea una máquina por cada vehículo sin asignar. Sirve para la carga inicial.
-4. Desde ese momento la máquina muestra ubicación, mediciones y fallas.
+1. El servidor consulta SmartWay como hoy. Por cada vehículo que todavía no tiene máquina, crea una con el nombre y la matrícula que informa SmartWay. Si ese nombre ya está en uso, le agrega el id del vehículo.
+2. La máquina aparece en el listado, con ubicación, mediciones y fallas, y ya se puede elegir en una salida.
+3. El administrador completa lo que falta: nombre propio, tipo y foto. Las consultas siguientes no pisan esos datos.
 
-En la ficha de una máquina también se puede asignar o quitar el vehículo de SmartWay.
+**Si la máquina ya estaba cargada a mano,** el administrador abre su ficha y le asigna el vehículo. La máquina que se había creado sola queda sin vehículo y se puede eliminar. Si ya tenía consumos, se conservan en ella.
 
 ### Salida de un insumo
 
@@ -79,7 +89,7 @@ En una entrada, la máquina es opcional y significa devolución: se resta del co
 ### Edición y eliminación
 
 - El administrador edita con el mismo formulario del alta. Al cambiar el nombre, cambia en todos lados, incluido el historial.
-- Al eliminar se pide confirmación. La máquina sale de los listados y de las opciones, sus consumos se conservan y su vehículo de SmartWay queda libre para asignarlo a otra.
+- Al eliminar se pide confirmación. La máquina sale de los listados y de las opciones, sus consumos se conservan y SmartWay no la vuelve a crear. Su vehículo se puede asignar a otra máquina.
 
 ## 3. Modelo de datos
 
@@ -92,7 +102,7 @@ machines 1 ── 0..n inventory_movements consumos y devoluciones
 | Tabla | Campos | Reglas |
 | --- | --- | --- |
 | `machines` (nueva) | `id`, `name`, `type`, `brand`, `model`, `plate`, `notes`, `created_at`, `updated_at`, `deleted_at`, `deleted_by` | Nombre único entre las activas. Eliminar solo marca la fila, como en `inventory_items`. |
-| `machine_sources` (nueva) | `id`, `machine_id`, `provider` (`smartway`), `external_id` (texto), `external_name` | Único por `provider` + `external_id` (D4). Una máquina tiene como máximo un vínculo por proveedor. Al eliminar la máquina se borra el vínculo. |
+| `machine_sources` (nueva) | `id`, `machine_id`, `provider` (`smartway`), `external_id` (texto), `external_name` | Único por `provider` + `external_id` (D4). Una máquina tiene como máximo un vínculo por proveedor. Al eliminar la máquina el vínculo se conserva, para que SmartWay no la cree de nuevo; asignar el vehículo a otra máquina lo mueve. |
 | `machine_photos` (nueva) | `machine_id`, `mime`, `data`, `updated_at` | Una foto por máquina. En tabla aparte para que los listados no carguen las imágenes. |
 | `inventory_movements` (cambia) | se agrega `machine_id`, que puede ser nulo | Nulo es uso general, o un movimiento anterior a este cambio. |
 
@@ -118,11 +128,11 @@ machines 1 ── 0..n inventory_movements consumos y devoluciones
 | `models/Machine.ts`, `MachineSource.ts`, `MachinePhoto.ts` (nuevos) | Las tres tablas. |
 | `models/InventoryMovement.ts` | Relación con `Machine`, incluidas las eliminadas para el historial. |
 | `db.ts` | Agregar `machine_id` a `inventory_movements` sin perder datos. Hay que crear `machines` antes, porque la columna la referencia y hoy las columnas se agregan antes que las tablas nuevas. |
-| `services/machines.ts` (nuevo) | CRUD, vínculos, foto y consumos. |
+| `services/machines.ts` (nuevo) | CRUD, vínculos, foto, consumos y creación de las máquinas que faltan. |
 | `services/inventory.ts` | Comprobar que la máquina exista y esté activa, y guardarla en la misma transacción que el stock. |
 | `routes/machines.ts` (nuevo), `routes/index.ts` | Las rutas de abajo, después de `requireAuth`. |
 | `middleware/requireAuth.ts` | `requireMachineManager`, como `requireItemManager`. |
-| `services/smartway*.ts` | La consulta y el envío en vivo siguen igual. |
+| `services/smartway*.ts` | Siguen hablando de vehículos. Después de cada consulta correcta, avisan a `machines.ts` para crear las máquinas que faltan. |
 
 | Ruta | Qué hace | Quién |
 | --- | --- | --- |
@@ -142,7 +152,7 @@ La foto necesita su propio límite de tamaño, porque la API acepta hoy hasta 10
 | Archivo | Cambio |
 | --- | --- |
 | `pages/Machines.tsx` (nuevo) | Reemplaza a `Vehicles.tsx` y reutiliza sus secciones. Ruta `/maquinas`; `/vehicles` redirige. |
-| `components/machines/` (nuevo) | Formulario, ficha, foto, selector de máquina y aviso de vehículos sin asignar. |
+| `components/machines/` (nuevo) | Formulario, ficha, foto, selector de máquina y selector de vehículo de SmartWay. |
 | `components/vehicles/` | Tablas, mapa y fallas muestran el nombre de la máquina en lugar del de SmartWay. |
 | `components/inventory/movement-dialog.tsx` | Selector de máquina. |
 | `components/inventory/item-sheet.tsx` | Máquina de cada movimiento. |
@@ -152,7 +162,7 @@ La foto necesita su propio límite de tamaño, porque la API acepta hoy hasta 10
 ### Orden de implementación
 
 1. Máquinas con CRUD manual y foto.
-2. Asignación de SmartWay y unión con la vista de vehículos.
+2. Creación desde SmartWay, asignación manual y unión con la vista de vehículos.
 3. Máquina en las salidas y consumos por máquina.
 
 Cada etapa se puede usar sin esperar la siguiente, e incluye sus tests.
@@ -162,10 +172,10 @@ Cada etapa se puede usar sin esperar la siguiente, e incluye sus tests.
 | N.º | Pregunta | Opción A | Opción B | Recomendación |
 | --- | --- | --- | --- | --- |
 | 1 | ¿Vehículos y Máquinas son una sola sección? | Una sola, **Máquinas**, con todo lo que hoy muestra Vehículos. | Dos: Máquinas para administrar y Vehículos para el monitoreo. | **A.** Evita dos listas de las mismas máquinas. |
-| 2 | ¿Qué pasa cuando SmartWay trae un vehículo nuevo? | Queda sin asignar hasta que el administrador cree la máquina o lo asigne a una existente. | La máquina se crea sola. | **A.** Evita duplicados con las cargadas a mano. |
-| 3 | ¿Toda salida tiene que indicar la máquina? | Sí: se elige una máquina o "Uso general". | No: el campo es opcional. | **A.** Si es opcional se olvida, y el consumo por máquina queda incompleto. |
+| 2 | ¿Qué pasa cuando SmartWay trae un vehículo nuevo? | Queda sin asignar hasta que el administrador cree la máquina o lo asigne a una existente. | La máquina se crea sola y el administrador la completa después. | **B.** Es lo pedido: los datos externos generan las máquinas. |
+| 3 | Algunas salidas no van a una máquina. ¿Cómo se registran? | Hay que elegir siempre: una máquina o "Uso general". | El campo es opcional y se puede dejar vacío. | **A.** Permite salidas sin máquina y distingue "no corresponde" de un olvido. |
 | 4 | ¿Quién crea y edita máquinas, foto incluida? | Solo el administrador. | El administrador, y los operadores pueden cambiar la foto. | **A.** Es la misma regla que ya tiene Inventario. |
-| 5 | ¿Hay otro sistema para conectar ahora? | No: solo SmartWay, con el modelo listo para sumar otros. | Sí: se diseña ya con ese segundo sistema a la vista. | **A,** salvo que ya se sepa cuál es. |
+| 5 | ¿Hay otro sistema para conectar ahora? | No: solo SmartWay, con el modelo listo para sumar otros. | Sí: se diseña ya con ese segundo sistema a la vista. | **A.** De todos modos conviene saber qué otros sistemas usa la empresa. |
 | 6 | ¿El seed carga máquinas de ejemplo? | No: solo las de SmartWay y las cargadas a mano. | Sí: máquinas inventadas, unidas a los movimientos de ejemplo. | **A.** No mezcla máquinas inventadas con las reales. |
 
 ## 6. Fuera de este alcance
