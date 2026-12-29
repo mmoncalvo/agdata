@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { AppBreadcrumb } from '@/components/app-breadcrumb';
 import { AppSidebar } from '@/components/app-sidebar';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
@@ -26,7 +27,8 @@ export function AppLayout() {
             <Separator orientation="vertical" className="mr-1 data-vertical:h-4 data-vertical:self-center" />
             <AppBreadcrumb />
             {user && (
-              <div className="ml-auto flex min-w-0 items-center gap-3">
+              <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
+                <ThemeToggle />
                 <Link to="/cuenta" className="truncate text-sm text-muted-foreground hover:underline" title="Editar mi usuario">{user.username}</Link>
                 <Button
                   variant="ghost"

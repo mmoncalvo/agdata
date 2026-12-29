@@ -8,7 +8,10 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Agdata</title>
     <script>
-      if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
+      // Modo elegido con el botón (src/hooks/use-theme.ts) o, si no hay, el del sistema.
+      let theme;
+      try { theme = localStorage.getItem('theme'); } catch {}
+      if (theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
     </script>
   </head>
   <body>
