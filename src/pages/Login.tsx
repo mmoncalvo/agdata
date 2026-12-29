@@ -16,7 +16,7 @@ export default function Login() {
   const [pending, setPending] = useState(false);
 
   if (isLoading) return null;
-  if (user) return <Navigate to="/vehicles" replace />;
+  if (user) return <Navigate to="/maquinas" replace />;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

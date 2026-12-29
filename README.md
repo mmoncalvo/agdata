@@ -1,6 +1,6 @@
 # Agdata
 
-Muestra en la web el último reporte de los vehículos en SmartWay Panel y lleva el inventario de insumos y repuestos. Mismo stack y estructura que saad: Vite + React 19 + Tailwind 4 + shadcn/ui en la web, Express 4 + Sequelize en el servidor (SQLite en desarrollo, PostgreSQL en producción), todo en TypeScript y en el mismo puerto.
+Administra las máquinas de la empresa, con los datos en vivo de SmartWay Panel, y lleva el inventario de insumos y repuestos. Mismo stack y estructura que saad: Vite + React 19 + Tailwind 4 + shadcn/ui en la web, Express 4 + Sequelize en el servidor (SQLite en desarrollo, PostgreSQL en producción), todo en TypeScript y en el mismo puerto.
 
 ## Puesta en marcha
 
@@ -10,7 +10,7 @@ cp .env.example .env   # y completar SMARTWAY_USERNAME y SMARTWAY_PASSWORD
 npm run dev
 ```
 
-La vista queda en http://localhost:3000/vehicles y pide iniciar sesión: usuario `admin`, contraseña `admin`. También hay tres operadores de ejemplo: `red` / `red123`, `green` / `green123` y `blue` / `blue123`.
+La vista queda en http://localhost:3000/maquinas y pide iniciar sesión: usuario `admin`, contraseña `admin`. También hay tres operadores de ejemplo: `red` / `red123`, `green` / `green123` y `blue` / `blue123`.
 
 ## Comandos
 
@@ -33,10 +33,12 @@ La vista queda en http://localhost:3000/vehicles y pide iniciar sesión: usuario
 server.ts          Punto de entrada: API + web
 server/config.ts   Único lugar que lee el .env
 server/db.ts       Conexión: SQLite o Postgres
-server/models/     Tablas (smartway_reports, users, inventory_items, inventory_movements)
-server/routes/     Rutas de la API: /api/auth, /api/smartway, /api/inventory, /api/health
+server/models/     Tablas (smartway_reports, users, machines, machine_sources, machine_photos,
+                   inventory_items, inventory_movements)
+server/routes/     Rutas de la API: /api/auth, /api/smartway, /api/machines, /api/inventory, /api/health
 server/services/   Lógica: smartway.ts consulta SmartWay y guarda la respuesta
                    smartwayLive.ts consulta cada 30 minutos y envía los datos en vivo
+                   machines.ts guarda las máquinas, su foto y su vehículo de SmartWay
                    inventory.ts guarda ítems y movimientos de stock
                    seed.ts carga los datos iniciales
 scripts/           Comandos: user.ts (cuentas), seed.ts (reinicia la base local)
@@ -49,7 +51,7 @@ test/              Tests
 
 ## Datos en vivo
 
-`/vehicles` se actualiza sola con Server-Sent Events. El servidor consulta SmartWay cada 30 minutos (reporte y fallas), haya uno o cien clientes, guarda la última foto en memoria y la envía a todos.
+`/maquinas` se actualiza sola con Server-Sent Events. El servidor consulta SmartWay cada 30 minutos (reporte y fallas), haya uno o cien clientes, guarda la última foto en memoria y la envía a todos.
 
 | Ruta | Qué hace |
 | --- | --- |
@@ -59,6 +61,24 @@ test/              Tests
 `EventSource` no puede enviar la cabecera `Authorization`, así que el stream usa una cookie `HttpOnly` limitada a esa ruta, que se crea y se renueva con la sesión.
 
 **Hosting:** necesita un servidor siempre encendido y un solo proceso (VPS, contenedor, Railway, Render, Fly.io). No sirve en funciones serverless (Vercel, Netlify, Lambda): se apagan entre peticiones, cortan las conexiones largas y no comparten memoria, así que se pierden el reloj de las consultas, la foto y la lista de clientes conectados.
+
+## Máquinas
+
+`/maquinas` lista las máquinas de la empresa. "Máquina" es lo que se administra en Agdata (nombre, foto, tipo) y "vehículo", lo que informa SmartWay; se guardan por separado, así que SmartWay nunca pisa el nombre ni la foto.
+
+Cada vehículo nuevo de SmartWay crea su máquina, y las demás se agregan a mano. Si una ya estaba cargada a mano, al editarla se le asigna el vehículo. Cada vehículo está en una sola máquina: si la que lo recibe ya tenía uno, se intercambian, y si queda suelto pasa a una máquina nueva. Eliminar una máquina la saca de los listados, conserva sus datos en la base y no deja que SmartWay la cree de nuevo.
+
+La foto se achica en el navegador y se guarda en la base, porque el disco del hosting se pierde en cada despliegue.
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /api/machines` | Todas las máquinas con su vehículo |
+| `GET /api/machines/vehicles` | Vehículos de SmartWay y qué máquina tiene cada uno (solo administradores) |
+| `POST /api/machines`, `PUT` y `DELETE /api/machines/:id` | Alta, edición y borrado (solo administradores); `vehicleId` asigna el vehículo |
+| `GET /api/machines/:id/photo` | La foto |
+| `PUT` y `DELETE /api/machines/:id/photo` | Sube la imagen como cuerpo de la petición, o la quita (solo administradores) |
+
+Las reglas del formulario y los tipos están en `shared/machines.ts`. Para sumar otro sistema además de SmartWay, `machine_sources` admite un vínculo por sistema.
 
 ## Inventario
 
@@ -87,12 +107,12 @@ Si el inventario está vacío, también carga insumos y repuestos de ejemplo con
 
 ## Login
 
-Solo quien tiene cuenta puede ver `/vehicles` y consultar `/api/smartway`. No hay registro abierto: las cuentas se crean desde la terminal con `npm run user`, que usa la misma base que el servidor (en producción, la de `DATABASE_URL`).
+Solo quien tiene cuenta puede ver las máquinas y consultar `/api/smartway`. No hay registro abierto: las cuentas se crean desde la terminal con `npm run user`, que usa la misma base que el servidor (en producción, la de `DATABASE_URL`).
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| `admin` (Administrador) | Todo, incluido crear, editar y eliminar ítems del inventario |
-| `operator` (Operador) | Ver los vehículos y el inventario, y registrar entradas y salidas |
+| `admin` (Administrador) | Todo, incluido crear, editar y eliminar máquinas e ítems del inventario |
+| `operator` (Operador) | Ver las máquinas y el inventario, y registrar entradas y salidas |
 
 Los roles están en `shared/roles.ts` y los hace cumplir el servidor. Las cuentas creadas antes de que existieran los roles quedan como administradores.
 

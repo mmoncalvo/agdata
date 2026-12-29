@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { matches } from '@/lib/format';
 
 interface Props {
-  /** Qué se filtra, en singular: "Vehículo". */
+  /** Qué se filtra, en singular: "Máquina". */
   label: string;
   /** Texto cuando la búsqueda no encuentra nada. */
   emptyText: string;

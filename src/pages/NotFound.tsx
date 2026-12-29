@@ -10,7 +10,7 @@ export default function NotFound() {
         <EmptyTitle>Página no encontrada</EmptyTitle>
         <EmptyDescription>La dirección no existe o cambió.</EmptyDescription>
       </EmptyHeader>
-      <Link to="/vehicles" className={buttonVariants({ variant: 'outline' })}>Ir a los vehículos</Link>
+      <Link to="/maquinas" className={buttonVariants({ variant: 'outline' })}>Ir a las máquinas</Link>
     </Empty>
   );
 }

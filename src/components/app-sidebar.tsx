@@ -30,7 +30,7 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link to="/vehicles" onClick={closeOnMobile} />}>
+            <SidebarMenuButton size="lg" render={<Link to="/maquinas" onClick={closeOnMobile} />}>
               <Logo />
             </SidebarMenuButton>
           </SidebarMenuItem>

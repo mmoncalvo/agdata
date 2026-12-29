@@ -1,4 +1,4 @@
-import { Package, Truck, type LucideIcon } from 'lucide-react';
+import { Package, Tractor, type LucideIcon } from 'lucide-react';
 
 export interface AppLink {
   href: string;
@@ -8,6 +8,6 @@ export interface AppLink {
 
 /** Módulos del menú. */
 export const appNav: AppLink[] = [
-  { href: '/vehicles', label: 'Vehículos', icon: Truck },
+  { href: '/maquinas', label: 'Máquinas', icon: Tractor },
   { href: '/inventario', label: 'Inventario', icon: Package },
 ];

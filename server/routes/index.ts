@@ -3,6 +3,7 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { ok } from '../services/response.js';
 import { authRoutes } from './auth.js';
 import { inventoryRoutes } from './inventory.js';
+import { machineRoutes } from './machines.js';
 import { smartwayRoutes, smartwayStream } from './smartway.js';
 
 export const apiRoutes = Router();
@@ -14,3 +15,4 @@ apiRoutes.get('/smartway/stream', smartwayStream);
 apiRoutes.use(requireAuth);
 apiRoutes.use('/smartway', smartwayRoutes);
 apiRoutes.use('/inventory', inventoryRoutes);
+apiRoutes.use('/machines', machineRoutes);

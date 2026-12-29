@@ -1,19 +1,20 @@
 import { useMemo, useState } from 'react';
 import { Search, TriangleAlert } from 'lucide-react';
-import type { Fault, SmartwayFaults, Vehicle } from '@shared/types';
+import type { Fault, SmartwayFaults } from '@shared/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDate, matches } from '@/lib/format';
+import type { MachineRow } from '@/lib/machine-rows';
 import { VehicleFilter } from './vehicle-filter';
-import { VehicleMapView } from './vehicle-map-view';
+import { VehicleMap } from './vehicle-map';
 import type { VehicleView } from './vehicles-table';
 import { SortHead, useSort } from './sortable';
 
 const COLUMNS = [
-  { key: 'vehicleName', label: 'Vehículo' },
+  { key: 'vehicleName', label: 'Máquina' },
   { key: 'module', label: 'Módulo' },
   { key: 'code', label: 'Código' },
   { key: 'description', label: 'Descripción' },
@@ -26,8 +27,8 @@ const valueOf = (f: Fault, key: string) => (key === 'active' ? Number(f.active) 
 /** Orden por defecto: activas primero, después por fecha. */
 const byDefault = (a: Fault, b: Fault) => Number(b.active) - Number(a.active) || (b.date ?? '').localeCompare(a.date ?? '');
 
-/** Fallas de SmartWay, en tabla o en mapa (los vehículos con fallas que pasan los filtros). Los datos los carga la página /vehicles. */
-export function FaultsTable({ report, error, loading, vehicles, view }: { report: SmartwayFaults | null; error: string | null; loading: boolean; vehicles: Vehicle[]; view: VehicleView }) {
+/** Fallas de SmartWay, en tabla o en mapa (las máquinas con fallas que pasan los filtros). Los datos los carga la página /maquinas. */
+export function FaultsTable({ report, error, loading, vehicles, view, onSelect }: { report: SmartwayFaults | null; error: string | null; loading: boolean; vehicles: MachineRow[]; view: VehicleView; onSelect: (id: number) => void }) {
   const [search, setSearch] = useState('');
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const faults = report?.faults ?? null;
@@ -72,7 +73,7 @@ export function FaultsTable({ report, error, loading, vehicles, view }: { report
         <VehicleFilter names={vehicles.map((v) => v.name)} selected={selectedNames} onChange={setSelectedNames} />
       </div>
       {view === 'map' ? (
-        <VehicleMapView vehicles={withFaults} />
+        <VehicleMap vehicles={withFaults} onSelect={onSelect} />
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <Table>

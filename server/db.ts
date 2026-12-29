@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { Transaction } from 'sequelize';
 import { DataType, Sequelize } from 'sequelize-typescript';
 import { config } from './config.js';
 import { models } from './models/index.js';
@@ -16,6 +17,10 @@ export const sequelize =
         dialectOptions: db.ssl ? { ssl: { require: true, rejectUnauthorized: true, ...(db.sslCa && { ca: db.sslCa }) } } : {},
       })
     : new Sequelize({ dialect: 'sqlite', storage: db.storage, logging: false, models, define: { underscored: true } });
+
+/** El primer comando toma el bloqueo de escritura: en SQLite, sin esto, dos escrituras a la vez pueden fallar. */
+export const inTransaction = <T>(work: (transaction: Transaction) => Promise<T>) =>
+  sequelize.transaction({ type: Transaction.TYPES.IMMEDIATE }, work);
 
 /** Crea las tablas que falten y agrega a las que ya existen las columnas nuevas, sin perder datos. */
 export async function initDb(opts: { reset?: boolean } = {}) {

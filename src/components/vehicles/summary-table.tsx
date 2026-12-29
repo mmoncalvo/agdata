@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import type { Vehicle } from '@shared/types';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 import { matches } from '@/lib/format';
+import type { MachineRow } from '@/lib/machine-rows';
 import { LastMessage } from './freshness';
 import { VehicleFilter } from './vehicle-filter';
-import { VehicleMapView } from './vehicle-map-view';
+import { VehicleMap } from './vehicle-map';
 import type { VehicleView } from './vehicles-table';
 import { SortHead, useSort } from './sortable';
 
 const dash = (value: string | null | undefined) => value || '-';
 
 const COLUMNS = [
-  { key: 'name', label: 'Vehículo' },
+  { key: 'name', label: 'Máquina' },
   { key: 'plate', label: 'Matrícula' },
   { key: 'norm', label: 'Norma' },
   { key: 'vin', label: 'VIN' },
@@ -27,15 +27,15 @@ const COLUMNS = [
   { key: 'hours', label: 'Horas de motor' },
 ];
 
-const valueOf = (v: Vehicle, key: string) => {
+const valueOf = (v: MachineRow, key: string) => {
   if (key === 'name') return v.name;
   if (key === 'lastMessageAt') return v.lastMessageAt;
   if (key === 'location') return v.location;
-  return v.summary[key as keyof Vehicle['summary']];
+  return v.summary[key as keyof MachineRow['summary']];
 };
 
-/** Resumen de flota: una fila por vehículo, con las columnas de la vista Resumen del panel, o el mapa con los mismos filtros. */
-export function SummaryTable({ vehicles, view, changedIds }: { vehicles: Vehicle[]; view: VehicleView; changedIds: ReadonlySet<number> }) {
+/** Resumen de flota: una fila por máquina, con las columnas de la vista Resumen del panel, o el mapa con los mismos filtros. */
+export function SummaryTable({ vehicles, view, changedIds, onSelect }: { vehicles: MachineRow[]; view: VehicleView; changedIds: ReadonlySet<number>; onSelect: (id: number) => void }) {
   const [search, setSearch] = useState('');
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const filtered = useMemo(
@@ -57,7 +57,7 @@ export function SummaryTable({ vehicles, view, changedIds }: { vehicles: Vehicle
         <VehicleFilter names={vehicles.map((v) => v.name)} selected={selectedNames} onChange={setSelectedNames} />
       </div>
       {view === 'map' ? (
-        <VehicleMapView vehicles={filtered} />
+        <VehicleMap vehicles={filtered} onSelect={onSelect} />
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <Table>

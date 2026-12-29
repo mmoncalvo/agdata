@@ -26,7 +26,8 @@ export function securityHeaders({ scriptHashes = [] as string[] } = {}): Request
             scriptSrc: ["'self'", ...scriptHashes],
             // React y los componentes de la interfaz ponen estilos inline.
             styleSrc: ["'self'", "'unsafe-inline'"],
-            imgSrc: ["'self'", 'data:', 'blob:'],
+            // Fotos de las máquinas (blob:) y las dos capas de los mapas (src/components/vehicles/base-layers.tsx).
+            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', 'https://server.arcgisonline.com'],
             // Las fuentes se sirven desde el sitio (Fontsource), nunca desde Google.
             fontSrc: ["'self'", 'data:'],
             connectSrc: ["'self'"],

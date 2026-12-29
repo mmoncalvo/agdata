@@ -33,21 +33,31 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Una petición a la API con la sesión. Un Blob se envía tal cual; cualquier otro cuerpo, como JSON. */
+async function send(path: string, { method = 'GET', body }: { method?: string; body?: unknown }): Promise<Response> {
   const token = getToken();
-  let res: Response;
+  const type = body instanceof Blob ? body.type : 'application/json';
   try {
-    res = await fetch(`/api${path}`, {
-      method: options.method ?? 'GET',
-      headers: {
-        ...(token && { Authorization: `Bearer ${token}` }),
-        ...(options.body !== undefined && { 'Content-Type': 'application/json' }),
-      },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    return await fetch(`/api${path}`, {
+      method,
+      headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body !== undefined && { 'Content-Type': type }) },
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'No pudimos conectarnos. Revisá tu conexión e intentá de nuevo.');
   }
+}
+
+/** Un archivo de la API. Una etiqueta <img> no puede enviar la sesión, así que las fotos se piden con esto. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const res = await send(path, {});
+  if (!res.ok) throw new ApiError(res.status, 'No pudimos cargar el archivo.');
+  return res.blob();
+}
+
+export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  const token = getToken();
+  const res = await send(path, options);
   const json = (await res.json().catch(() => null)) as ApiResponse<T> | null;
   if (!json) throw new ApiError(res.status, 'Algo salió mal. Intentá de nuevo.');
   if (!json.success) {

@@ -11,7 +11,7 @@ export function AppBreadcrumb() {
     <Breadcrumb>
       <BreadcrumbList>
         <BreadcrumbItem>
-          {current ? <BreadcrumbLink render={<Link to="/vehicles" />}>Agdata</BreadcrumbLink> : <BreadcrumbPage>Agdata</BreadcrumbPage>}
+          {current ? <BreadcrumbLink render={<Link to="/maquinas" />}>Agdata</BreadcrumbLink> : <BreadcrumbPage>Agdata</BreadcrumbPage>}
         </BreadcrumbItem>
         {current && (
           <>

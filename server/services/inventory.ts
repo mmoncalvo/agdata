@@ -1,5 +1,5 @@
 // Inventario de insumos y repuestos. El stock solo cambia con movimientos, para que siempre se pueda explicar.
-import { literal, Op, Transaction, UniqueConstraintError } from 'sequelize';
+import { literal, Op, type Transaction, UniqueConstraintError } from 'sequelize';
 import type {
   InventoryItem as Item,
   InventoryMovement as Movement,
@@ -7,7 +7,7 @@ import type {
   MovementInput,
   MovementResult,
 } from '../../shared/inventory.js';
-import { sequelize } from '../db.js';
+import { inTransaction } from '../db.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { InventoryItem, InventoryMovement, User } from '../models/index.js';
 
@@ -34,10 +34,6 @@ const toMovement = (row: InventoryMovement): Movement => ({
   username: nameOf(row),
   createdAt: (row.createdAt as Date).toISOString(),
 });
-
-/** El primer comando toma el bloqueo de escritura: en SQLite, sin esto, dos movimientos a la vez pueden fallar. */
-const inTransaction = <T>(work: (transaction: Transaction) => Promise<T>) =>
-  sequelize.transaction({ type: Transaction.TYPES.IMMEDIATE }, work);
 
 async function findItem(id: number, transaction?: Transaction) {
   const item = await InventoryItem.findByPk(id, { transaction });

@@ -3,6 +3,7 @@ import { quantityError, validateItem, validateMovement, type ItemInput, type Mov
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
 import { currentUser, requireItemManager } from '../middleware/requireAuth.js';
 import { createItem, deleteItem, listItems, listMovements, registerMovement, updateItem } from '../services/inventory.js';
+import { bodyOf, number, reject, text } from '../services/request.js';
 import { ok } from '../services/response.js';
 
 export const inventoryRoutes = Router();
@@ -11,18 +12,9 @@ inventoryRoutes.use((_req, res, next) => {
   next();
 });
 
-const bodyOf = (req: Request) => (req.body ?? {}) as Record<string, unknown>;
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-const number = (value: unknown) => (typeof value === 'number' ? value : NaN);
-
 function idOf(req: Request) {
   if (!/^\d{1,9}$/.test(req.params.id)) throw new HttpError(404, 'Ese ítem no existe.');
   return Number(req.params.id);
-}
-
-function reject(errors: Record<string, string | undefined>) {
-  const fields = Object.fromEntries(Object.entries(errors).filter((entry): entry is [string, string] => !!entry[1]));
-  if (Object.keys(fields).length) throw new HttpError(400, 'Revisá los campos marcados.', fields);
 }
 
 function itemInput(body: Record<string, unknown>): ItemInput {

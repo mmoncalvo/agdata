@@ -1,6 +1,6 @@
 import type { Request, RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { canManageItems } from '../../shared/roles.js';
+import { canManageItems, canManageMachines } from '../../shared/roles.js';
 import { config } from '../config.js';
 import { User } from '../models/index.js';
 import { asyncHandler, HttpError } from './errorHandler.js';
@@ -55,6 +55,11 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
 /** Exige un rol que pueda crear, editar y eliminar ítems. Va después de requireAuth. */
 export const requireItemManager: RequestHandler = (req, _res, next) => {
   next(canManageItems(currentUser(req).role) ? undefined : new HttpError(403, 'Solo un administrador puede crear, editar o eliminar ítems.'));
+};
+
+/** Exige un rol que pueda crear, editar y eliminar máquinas. Va después de requireAuth. */
+export const requireMachineManager: RequestHandler = (req, _res, next) => {
+  next(canManageMachines(currentUser(req).role) ? undefined : new HttpError(403, 'Solo un administrador puede crear, editar o eliminar máquinas.'));
 };
 
 // EventSource no puede enviar la cabecera Authorization, y el token en la URL quedaría en los registros.

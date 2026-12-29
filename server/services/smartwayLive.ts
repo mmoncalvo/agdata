@@ -3,6 +3,7 @@
 import type { Response } from 'express';
 import type { LiveSection, SmartwayLive } from '../../shared/types.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { createMissingMachines } from './machines.js';
 import { getSmartwayFaults, getSmartwayVehicles } from './smartway.js';
 
 export const POLL_MS = 30 * 60_000;
@@ -50,6 +51,10 @@ async function update(): Promise<SmartwayLive> {
   for (const { res } of clients) res.write(UPDATING);
   // De a una: si el token venció, la primera lo renueva y la segunda ya usa el nuevo.
   const vehicles = await load(getSmartwayVehicles, latest?.vehicles.data ?? null);
+  // Antes de avisar a los clientes: cuando reciban un vehículo nuevo, su máquina ya existe.
+  if (vehicles.data) {
+    await createMissingMachines(vehicles.data.vehicles).catch((err) => console.error('[machines] could not create machines from SmartWay:', err));
+  }
   const faults = await load(getSmartwayFaults, latest?.faults.data ?? null);
   latest = { vehicles, faults };
   await broadcast(toMessage(latest));

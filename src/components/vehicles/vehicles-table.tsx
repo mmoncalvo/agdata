@@ -1,25 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useTable } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
-import type { Vehicle } from '@shared/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { createColumns, features } from './columns';
+import type { MachineRow } from '@/lib/machine-rows';
+import { createColumns, features, type MachineActions } from './columns';
 import { LocationDialog } from './location-dialog';
 import { VehicleFilter } from './vehicle-filter';
 import { VehicleMap } from './vehicle-map';
-import { VehicleSheet } from './vehicle-sheet';
 
 const SORT_ICONS = { asc: ArrowUp, desc: ArrowDown };
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 
 export type VehicleView = 'table' | 'map';
 
-/** Tabla o mapa de los vehículos. Los filtros y el buscador valen para las dos vistas. */
-export function VehiclesTable({ vehicles, view, changedIds }: { vehicles: Vehicle[]; view: VehicleView; changedIds: ReadonlySet<number> }) {
+/** Tabla o mapa de las máquinas. Los filtros y el buscador valen para las dos vistas. */
+export function VehiclesTable({ vehicles, view, changedIds, onSelect, onEdit, onDelete }: { vehicles: MachineRow[]; view: VehicleView; changedIds: ReadonlySet<number> } & MachineActions) {
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [locatedId, setLocatedId] = useState<number | null>(null);
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
 
@@ -28,7 +26,7 @@ export function VehiclesTable({ vehicles, view, changedIds }: { vehicles: Vehicl
     () => (selectedNames.length ? vehicles.filter((vehicle) => selectedNames.includes(vehicle.name)) : vehicles),
     [vehicles, selectedNames],
   );
-  const columns = useMemo(() => createColumns(setSelectedId, setLocatedId), []);
+  const columns = useMemo(() => createColumns({ onSelect, onEdit, onDelete, onLocate: setLocatedId }), [onSelect, onEdit, onDelete]);
 
   const table = useTable({
     features,
@@ -59,7 +57,7 @@ export function VehiclesTable({ vehicles, view, changedIds }: { vehicles: Vehicl
       </div>
 
       {view === 'map' ? (
-        <VehicleMap vehicles={rows.map((row) => row.original)} onSelect={setSelectedId} />
+        <VehicleMap vehicles={rows.map((row) => row.original)} onSelect={onSelect} />
       ) : (
         <>
           <div className="overflow-hidden rounded-lg border">
@@ -68,6 +66,7 @@ export function VehiclesTable({ vehicles, view, changedIds }: { vehicles: Vehicl
                 {table.getHeaderGroups().map((group) => (
                   <TableRow key={group.id}>
                     {group.headers.map(({ id, column }) => {
+                      if (!column.getCanSort()) return <TableHead key={id}><span className="sr-only">{String(column.columnDef.header)}</span></TableHead>;
                       const sorted = column.getIsSorted();
                       const Icon = sorted ? SORT_ICONS[sorted] : ArrowUpDown;
                       return (
@@ -99,12 +98,11 @@ export function VehiclesTable({ vehicles, view, changedIds }: { vehicles: Vehicl
             </Table>
           </div>
           <div className="flex items-center justify-between text-sm text-muted-foreground" aria-live="polite">
-            <span>Mostrando {rows.length} de {vehicles.length} vehículos</span>
+            <span>Mostrando {rows.length} de {vehicles.length} máquinas</span>
           </div>
         </>
       )}
 
-      <VehicleSheet vehicle={vehicles.find((vehicle) => vehicle.id === selectedId)} onClose={() => setSelectedId(null)} />
       <LocationDialog vehicle={vehicles.find((vehicle) => vehicle.id === locatedId)} onClose={() => setLocatedId(null)} />
     </div>
   );

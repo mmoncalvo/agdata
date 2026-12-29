@@ -21,7 +21,7 @@ function FitBounds({ points, fitKey }: { points: LatLngTuple[]; fitKey: string }
   return null;
 }
 
-/** Un punto por vehículo. Al hacer clic muestra los datos de la tabla y un botón para abrir su detalle. */
+/** Un punto por máquina. Al hacer clic muestra los datos de la tabla y un botón para abrir su detalle. */
 export function VehicleMap({ vehicles, onSelect }: { vehicles: Vehicle[]; onSelect: (id: number) => void }) {
   const located = useMemo(() => vehicles.filter((vehicle) => vehicle.position), [vehicles]);
   const points = useMemo(() => located.map((vehicle) => [vehicle.position!.lat, vehicle.position!.lng] as LatLngTuple), [located]);

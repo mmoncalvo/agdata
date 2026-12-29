@@ -1,6 +1,6 @@
 # Máquinas: requerimientos, flujo y propuesta técnica
 
-Relevamiento del 2026-12-29. Todavía no hay nada implementado. Las preguntas de la sección 5 están abiertas; el flujo y el modelo están escritos suponiendo la opción recomendada en cada una.
+Relevamiento del 2026-12-29. Se implementa con la opción recomendada en cada pregunta de la sección 5. El detalle de lo que ya funciona está en el README.
 
 ## Vehículo y máquina
 
@@ -140,7 +140,7 @@ machines 1 ── 0..n inventory_movements consumos y devoluciones
 | `POST /api/machines` | Alta, con vínculo opcional | Administrador |
 | `PUT /api/machines/:id` | Edición | Administrador |
 | `DELETE /api/machines/:id` | Eliminación con historial conservado | Administrador |
-| `PUT` y `DELETE /api/machines/:id/sources/:provider` | Asignar o quitar un sistema | Administrador |
+| `GET /api/machines/vehicles` | Vehículos de SmartWay y su máquina; se asignan al crear o editar | Administrador |
 | `GET /api/machines/:id/photo` | Foto | Todos |
 | `PUT` y `DELETE /api/machines/:id/photo` | Subir o quitar la foto | Administrador |
 | `GET /api/machines/:id/movements` | Consumos y devoluciones | Todos |
@@ -167,7 +167,7 @@ La foto necesita su propio límite de tamaño, porque la API acepta hoy hasta 10
 
 Cada etapa se puede usar sin esperar la siguiente, e incluye sus tests.
 
-## 5. Preguntas abiertas
+## 5. Preguntas
 
 | N.º | Pregunta | Opción A | Opción B | Recomendación |
 | --- | --- | --- | --- | --- |

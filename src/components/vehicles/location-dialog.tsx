@@ -5,7 +5,7 @@ import { BaseLayers } from './base-layers';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 
-/** Ubicación de un vehículo en un mapa, centrada en su punto. */
+/** Ubicación de una máquina en un mapa, centrada en su punto. */
 export function LocationDialog({ vehicle, onClose }: { vehicle: Vehicle | undefined; onClose: () => void }) {
   const position = vehicle?.position;
   return (
@@ -21,7 +21,7 @@ export function LocationDialog({ vehicle, onClose }: { vehicle: Vehicle | undefi
             <CircleMarker center={[position.lat, position.lng]} radius={9} pathOptions={{ color: '#2563eb', fillOpacity: 0.8 }} />
           </MapContainer>
         ) : (
-          <p className="text-sm text-muted-foreground">Este vehículo no tiene una posición válida.</p>
+          <p className="text-sm text-muted-foreground">Esta máquina no tiene una posición válida.</p>
         )}
       </DialogContent>
     </Dialog>
