@@ -9,7 +9,8 @@ import { SmartwayReport, User } from '../server/models/index.js';
 const app = createApp();
 const report = [
   {
-    vehicle_id: 1,
+    // Texto, como lo manda SmartWay en este reporte.
+    vehicle_id: '1',
     vehicle_description: 'Cosechadora 1',
     last_message_timestamp_iso: '2026-01-15T10:20:30-03:00',
     position: { location: 'Campo 1' },
@@ -18,7 +19,7 @@ const report = [
     speed: { variable_id: 1, value: 0 },
     'Nivel de Combustible': { variable_id: 2, value: '52 % ', timestamp: '2026-01-15T10:20:00' },
   },
-  { vehicle_id: 2, last_message_timestamp_iso: '-', position: null },
+  { vehicle_id: '2', last_message_timestamp_iso: '-', position: null },
 ];
 const vehicles = [
   {

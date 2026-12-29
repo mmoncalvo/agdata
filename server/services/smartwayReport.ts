@@ -4,7 +4,8 @@ import type { Fault, Reading, Vehicle } from '../../shared/types.js';
 
 /** Cada vehículo mezcla datos sueltos (vehicle_id) con una entrada por medición, con su nombre como clave. */
 export interface RawVehicle {
-  vehicle_id: number;
+  /** SmartWay lo manda como texto en este reporte y como número en el de fallas. */
+  vehicle_id: number | string;
   vehicle_description?: string | null;
   last_message_timestamp_iso?: string | null;
   position?: { location?: string | null; latitude?: number | null; longitude?: number | null; is_valid?: boolean | null } | null;
@@ -79,7 +80,8 @@ export const toVehicles = (report: RawVehicle[]): Vehicle[] =>
   report.map((raw) => {
     const readings = toReadings(raw);
     return {
-      id: raw.vehicle_id,
+      // Siempre número: con ese id se une cada vehículo con su máquina y con sus fallas.
+      id: Number(raw.vehicle_id),
       name: raw.vehicle_description || `Vehículo ${raw.vehicle_id}`,
       lastMessageAt: toLastMessage(raw),
       location: raw.position?.location || null,
@@ -91,7 +93,7 @@ export const toVehicles = (report: RawVehicle[]): Vehicle[] =>
 
 /** Una fila de last_dtcs: un vehículo con sus códigos de falla (dtc null cuando no tiene). */
 export type RawDtc = { dtc: string | null; status: number | null; description: string | null; timestamp: string | null; ecu_public_description: string | null };
-export type RawDtcVehicle = { vehicle_id: number; vehicle_description?: string; dtcs?: RawDtc[] };
+export type RawDtcVehicle = { vehicle_id: number | string; vehicle_description?: string; dtcs?: RawDtc[] };
 
 /** Aplana las fallas: status 2 es activa, 1 inactiva. */
 export const toFaults = (report: RawDtcVehicle[]): Fault[] =>
@@ -99,7 +101,7 @@ export const toFaults = (report: RawDtcVehicle[]): Fault[] =>
     (v.dtcs ?? [])
       .filter((d) => d.dtc !== null && d.dtc !== undefined)
       .map((d) => ({
-        vehicleId: v.vehicle_id,
+        vehicleId: Number(v.vehicle_id),
         vehicleName: v.vehicle_description ?? `Vehículo ${v.vehicle_id}`,
         module: d.ecu_public_description ?? '',
         code: d.dtc ?? '',

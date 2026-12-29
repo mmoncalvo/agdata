@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toFaults, toVehicles } from '../server/services/smartwayReport';
 import type { Machine } from '../shared/machines';
 import type { Fault, Vehicle } from '../shared/types';
 import { toMachineFaults, toMachineRows } from '../src/lib/machine-rows';
@@ -16,6 +17,14 @@ describe('machine rows', () => {
     expect(manual).toMatchObject({ id: 1, location: null, summary: { hours: null } });
     expect(waiting.lastMessageAt).toBeNull();
     expect(toMachineRows([machine(7, 'La roja', 1, 'BBB')], [vehicle])[0].summary.plate).toBe('BBB');
+  });
+
+  it('joins the reports as SmartWay sends them: the vehicle id is text in one and a number in the other', () => {
+    const vehicles = toVehicles([{ vehicle_id: '1', Velocidad: { variable_id: 5, value: '8 km/h' } }]);
+    const faults = toFaults([{ vehicle_id: 1, dtcs: [{ dtc: 'P1', status: 2, description: null, timestamp: null, ecu_public_description: null }] }]);
+    const machines = [machine(7, 'La roja', 1)];
+    expect(toMachineRows(machines, vehicles)[0].readings).toMatchObject([{ name: 'Velocidad', value: '8 km/h' }]);
+    expect(toMachineFaults(faults, machines)).toMatchObject([{ vehicleId: 7, code: 'P1' }]);
   });
 
   it('assigns each fault to the machine and drops those of deleted machines', () => {
