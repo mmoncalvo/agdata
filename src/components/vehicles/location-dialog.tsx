@@ -10,13 +10,13 @@ export function LocationDialog({ vehicle, onClose }: { vehicle: Vehicle | undefi
   const position = vehicle?.position;
   return (
     <Dialog open={!!vehicle} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Ubicación</DialogTitle>
           <DialogDescription>{vehicle && `${vehicle.name}${vehicle.location ? ` · ${vehicle.location}` : ''}`}</DialogDescription>
         </DialogHeader>
         {position ? (
-          <MapContainer key={vehicle!.id} center={[position.lat, position.lng]} zoom={13} className="z-0 h-96 rounded-lg border">
+          <MapContainer key={vehicle!.id} center={[position.lat, position.lng]} zoom={13} className="z-0 h-[min(32rem,65svh)] rounded-lg border">
             <BaseLayers />
             <CircleMarker center={[position.lat, position.lng]} radius={9} pathOptions={{ color: '#2563eb', fillOpacity: 0.8 }} />
           </MapContainer>
