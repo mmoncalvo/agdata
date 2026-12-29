@@ -13,6 +13,7 @@ import { useMachinePhoto } from '@/hooks/use-machine-photo';
 import { useFetch } from '@/hooks/useFetch';
 import { formatDate, matches } from '@/lib/format';
 import type { MachineRow } from '@/lib/machine-rows';
+import { MachineThumb } from './machine-thumb';
 
 interface Props {
   row: MachineRow | undefined;
@@ -47,6 +48,7 @@ function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Pro
       </SheetHeader>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
         {photo && <img src={photo} alt={`Foto de ${machine.name}`} className="max-h-64 max-w-full rounded-lg border" />}
+        {!machine.photoVersion && <MachineThumb machine={machine} className="size-24 rounded-lg [&>svg]:size-8" />}
         {(onEdit || onDelete) && (
           <div className="flex flex-wrap gap-2">
             {onEdit && <Button variant="outline" onClick={() => onEdit(machine.id)}>Editar</Button>}
