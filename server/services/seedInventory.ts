@@ -2,7 +2,8 @@
 // Son repuestos e insumos de uso interno. Cantidades, máquinas y movimientos son inventados.
 import type { ItemType, UNITS } from '../../shared/inventory.js';
 import { sequelize } from '../db.js';
-import { InventoryItem, InventoryMovement } from '../models/index.js';
+import { InventoryItem, InventoryMovement, type User } from '../models/index.js';
+import { registerMovement } from './inventory.js';
 
 type Unit = (typeof UNITS)[number];
 /** Nombre, unidad, stock inicial, stock mínimo y movimientos posteriores, del más viejo al más nuevo. */
@@ -210,5 +211,26 @@ export async function seedInventoryIfEmpty(username: string, userId: string | nu
       }
     }
   });
+  return created;
+}
+
+/** Movimientos de cada operador de ejemplo: ítem del inventario de ejemplo, cambio y detalle. */
+const OPERATOR_MOVES: Record<string, [string, number, string][]> = {
+  red: [['Aceite de motor 15W-40', -38, 'Service de 250 h, cosechadora 3'], ['Filtro de aceite de motor - cosechadora', -1, 'Service de 250 h, cosechadora 3']],
+  green: [['Gasoil grado 3', 6000, 'Compra a granel'], ['Guantes de nitrilo', 10, 'Compra']],
+  blue: [['Disco de corte para amoladora 115 mm', -4, 'Consumo del taller'], ['Correa del alternador', -1, 'Tractor 4']],
+};
+
+/** Ajusta el stock igual que la web. Omite los ítems que no estén o no alcancen. Devuelve cuántos registró. */
+export async function seedOperatorMovements(operators: User[]): Promise<number> {
+  let created = 0;
+  for (const user of operators) {
+    for (const [name, change, note] of OPERATOR_MOVES[user.username] ?? []) {
+      const item = await InventoryItem.findOne({ where: { name } });
+      if (!item || Number(item.stock) + change < 0) continue;
+      await registerMovement(item.id, { type: change > 0 ? 'in' : 'out', quantity: Math.abs(change), note }, user);
+      created += 1;
+    }
+  }
   return created;
 }

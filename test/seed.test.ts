@@ -14,6 +14,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   config.database = sqlite;
   config.adminPassword = '';
+  config.demoUsersPassword = '';
   await initDb({ reset: true });
 });
 
@@ -61,6 +62,27 @@ describe('seedIfEmpty', () => {
     await seedIfEmpty();
     expect((await checkCredentials('admin', 'una clave larga'))?.role).toBe('admin');
     expect(await User.count()).toBe(1);
+  });
+
+  it('creates the operators on an existing Postgres database only with a password from the environment', async () => {
+    config.database = { dialect: 'postgres', url: 'postgres://unused', ssl: false };
+    config.adminPassword = 'una clave larga';
+    await seedIfEmpty();
+    config.demoUsersPassword = 'corta';
+    await seedIfEmpty();
+    expect(await User.count()).toBe(1);
+
+    const before = await InventoryMovement.count();
+    config.demoUsersPassword = 'clave de operadores';
+    await seedIfEmpty();
+    await seedIfEmpty();
+    expect(await checkCredentials('red', 'red123')).toBeNull();
+    for (const name of ['red', 'green', 'blue']) {
+      const user = await checkCredentials(name, 'clave de operadores');
+      expect(user?.role).toBe('operator');
+      expect(await InventoryMovement.count({ where: { userId: user!.id } })).toBe(2);
+    }
+    expect(await InventoryMovement.count()).toBe(before + 6);
   });
 
   it('loads the demo inventory once, with valid items and a history that adds up', async () => {
