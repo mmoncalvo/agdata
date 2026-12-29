@@ -14,6 +14,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { useAuth } from '@/context/AuthContext';
+import { Logo } from './logo';
 import { NavUser } from './nav-user';
 import { appNav } from './nav-config';
 
@@ -30,7 +31,7 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link to="/vehicles" onClick={closeOnMobile} />}>
-              <span className="truncate font-semibold">Agdata</span>
+              <Logo />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
