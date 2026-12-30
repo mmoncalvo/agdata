@@ -38,7 +38,7 @@ export default function Login() {
     <Card className="mx-auto mt-12 max-w-sm">
       <title>Ingresar · Agdata</title>
       <CardHeader>
-        <CardTitle><h1>Ingresar</h1></CardTitle>
+        <CardTitle><h1>Acceder</h1></CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit}>
