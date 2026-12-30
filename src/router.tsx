@@ -7,6 +7,7 @@ import Inventory from '@/pages/Inventory';
 import Login from '@/pages/Login';
 import Machines from '@/pages/Machines';
 import NotFound from '@/pages/NotFound';
+import Users from '@/pages/Users';
 
 export const router = createBrowserRouter(
   createRoutesFromElements(
@@ -24,6 +25,7 @@ export const router = createBrowserRouter(
           <Route path="data" element={<Navigate to="/maquinas" replace />} />
           <Route path="inventario" element={<Inventory />} />
           <Route path="insumos" element={<Navigate to="/inventario" replace />} />
+          <Route path="usuarios" element={<Users />} />
           <Route path="cuenta" element={<Account />} />
         </Route>
       </Route>

@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
+import { canManageUsers } from '@shared/roles';
 import {
   Sidebar,
   SidebarContent,
@@ -24,6 +25,7 @@ export function AppSidebar() {
   const { isMobile, setOpenMobile } = useSidebar();
   // En el celular el menú es un panel: se cierra al elegir una sección.
   const closeOnMobile = () => isMobile && setOpenMobile(false);
+  const links = appNav.filter((link) => !link.adminOnly || (!!user && canManageUsers(user.role)));
 
   return (
     <Sidebar collapsible="icon">
@@ -42,7 +44,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Módulos</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {appNav.map((link) => {
+              {links.map((link) => {
                 const active = pathname === link.href;
                 return (
                   <SidebarMenuItem key={link.href}>

@@ -9,3 +9,6 @@ export const canManageItems = (role: Role) => role === 'admin';
 
 /** Crear, editar y eliminar máquinas, con su foto y su vehículo de SmartWay. Verlas lo puede hacer cualquier cuenta. */
 export const canManageMachines = (role: Role) => role === 'admin';
+
+/** Crear, editar y eliminar cuentas de usuario. Solo un administrador. */
+export const canManageUsers = (role: Role) => role === 'admin';
