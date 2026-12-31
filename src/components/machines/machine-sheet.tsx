@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { consumptionByItem, unitFor, type MachineMovement } from '@shared/inventory';
 import { machineTypeLabel } from '@shared/machines';
@@ -6,6 +6,7 @@ import { formatQuantity } from '@/components/inventory/quantity';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,16 +27,35 @@ interface Props {
 
 /** Ficha de una máquina: foto, datos, mediciones y consumos. */
 export function MachineSheet({ row, onClose, onEdit, onDelete }: Props) {
+  const machineId = row?.machine.id ?? null;
+  const { data: movements, error: movementsError } = useFetch<MachineMovement[]>(machineId ? `/machines/${machineId}/movements` : null);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  useEffect(() => setDetailId(null), [machineId]);
+
   return (
-    <Sheet open={!!row} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
-        {row && <MachineDetail key={row.id} row={row} onEdit={onEdit} onDelete={onDelete} />}
-      </SheetContent>
-    </Sheet>
+    <>
+      <Sheet open={!!row} onOpenChange={(open) => !open && onClose()}>
+        <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
+          {row && (
+            <MachineDetail
+              key={row.id}
+              row={row}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              movements={movements}
+              movementsError={movementsError}
+              onOpenDetail={setDetailId}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+      {/* Fuera del Sheet: anidado, Base UI no dibuja su overlay y el panel no quedaría atenuado detrás. */}
+      <ConsumptionDetailDialog detailId={row ? detailId : null} movements={movements ?? []} onClose={() => setDetailId(null)} />
+    </>
   );
 }
 
-function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Props, 'onEdit' | 'onDelete'>) {
+function MachineDetail({ row, onEdit, onDelete, movements, movementsError, onOpenDetail }: { row: MachineRow; movements: MachineMovement[] | null; movementsError: string | null; onOpenDetail: (id: number) => void } & Pick<Props, 'onEdit' | 'onDelete'>) {
   const { machine } = row;
   const photo = useMachinePhoto(machine);
   const [section, setSection] = useState<'mediciones' | 'consumos'>(machine.vehicle ? 'mediciones' : 'consumos');
@@ -66,7 +86,7 @@ function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Pro
             </div>
           )}
         </div>
-        {section === 'consumos' && <Consumption machineId={machine.id} />}
+        {section === 'consumos' && <Consumption movements={movements} error={movementsError} onOpenDetail={onOpenDetail} />}
         {section === 'mediciones' && (machine.vehicle ? <Readings row={row} /> : <p className="text-sm text-muted-foreground">Esta máquina no recibe datos de SmartWay.</p>)}
       </div>
     </>
@@ -74,9 +94,7 @@ function MachineDetail({ row, onEdit, onDelete }: { row: MachineRow } & Pick<Pro
 }
 
 /** Lo que usó la máquina: el total de cada ítem y cada salida o devolución. */
-function Consumption({ machineId }: { machineId: number }) {
-  const { data, error } = useFetch<MachineMovement[]>(`/machines/${machineId}/movements`);
-
+function Consumption({ movements, error, onOpenDetail }: { movements: MachineMovement[] | null; error: string | null; onOpenDetail: (id: number) => void }) {
   if (error) {
     return (
       <Alert variant="destructive">
@@ -85,8 +103,9 @@ function Consumption({ machineId }: { machineId: number }) {
       </Alert>
     );
   }
-  if (!data) return <Skeleton className="h-40" />;
-  if (!data.length) return <p className="text-sm text-muted-foreground">Todavía no se le asignó ninguna salida del inventario.</p>;
+  if (!movements) return <Skeleton className="h-40" />;
+  if (!movements.length) return <p className="text-sm text-muted-foreground">Todavía no se le asignó ninguna salida del inventario.</p>;
+  const totals = consumptionByItem(movements);
   return (
     <div className="space-y-6">
       <section className="space-y-2">
@@ -99,9 +118,13 @@ function Consumption({ machineId }: { machineId: number }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {consumptionByItem(data).map(({ item, quantity }) => (
+            {totals.map(({ item, quantity }) => (
               <TableRow key={item.id}>
-                <TableCell className="whitespace-normal">{item.name}</TableCell>
+                <TableCell className="whitespace-normal">
+                  <Button variant="link" className="h-auto justify-start p-0 text-left whitespace-normal" onClick={() => onOpenDetail(item.id)}>
+                    {item.name}
+                  </Button>
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{formatQuantity(quantity)} {unitFor(quantity, item.unit)}</TableCell>
               </TableRow>
             ))}
@@ -112,7 +135,7 @@ function Consumption({ machineId }: { machineId: number }) {
         <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-md text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring">
           <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-open:rotate-180" aria-hidden />
           Historial
-          <span className="font-normal text-muted-foreground">({data.length})</span>
+          <span className="font-normal text-muted-foreground">({movements.length})</span>
         </CollapsibleTrigger>
         <CollapsiblePanel>
           <Table>
@@ -126,7 +149,7 @@ function Consumption({ machineId }: { machineId: number }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((movement) => (
+              {movements.map((movement) => (
                 <TableRow key={movement.id}>
                   <TableCell className="text-muted-foreground">{formatDate(movement.createdAt)}</TableCell>
                   <TableCell className="min-w-32 whitespace-normal">{movement.item.name}</TableCell>
@@ -143,6 +166,51 @@ function Consumption({ machineId }: { machineId: number }) {
         </CollapsiblePanel>
       </Collapsible>
     </div>
+  );
+}
+
+/** Detalle de un ítem consumido: sus movimientos con fecha. Se monta fuera del Sheet para tener overlay propio. */
+function ConsumptionDetailDialog({ detailId, movements, onClose }: { detailId: number | null; movements: MachineMovement[]; onClose: () => void }) {
+  const detail = consumptionByItem(movements).find(({ item }) => item.id === detailId);
+  const detailMovements = movements.filter((movement) => movement.item.id === detailId);
+  return (
+    <Dialog open={detailId !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{detail?.item.name}</DialogTitle>
+          {detail && (
+            <DialogDescription>
+              Consumo total: {formatQuantity(detail.quantity)} {unitFor(detail.quantity, detail.item.unit)} · {detailMovements.length} {detailMovements.length === 1 ? 'movimiento' : 'movimientos'}
+            </DialogDescription>
+          )}
+        </DialogHeader>
+        <div className="max-h-[60vh] overflow-y-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead className="text-right">Cantidad</TableHead>
+                <TableHead>Usuario</TableHead>
+                <TableHead>Detalle</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {detailMovements.map((movement) => (
+                <TableRow key={movement.id}>
+                  <TableCell className="text-muted-foreground">{formatDate(movement.createdAt)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {movement.type === 'in' && <span className="text-muted-foreground">Devolvió </span>}
+                    {formatQuantity(movement.quantity)} {unitFor(movement.quantity, movement.item.unit)}
+                  </TableCell>
+                  <TableCell className="font-medium">{movement.username}</TableCell>
+                  <TableCell className="min-w-32 whitespace-normal">{movement.note || '—'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
