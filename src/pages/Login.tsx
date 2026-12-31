@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
+import { toast } from '@/lib/toast';
 
 export default function Login() {
   const { user, isLoading, signIn } = useAuth();
@@ -24,10 +25,12 @@ export default function Login() {
     setPending(true);
     setError(null);
     try {
-      signIn(await api<Session>('/auth/login', {
+      const session = await api<Session>('/auth/login', {
         method: 'POST',
         body: { username: form.get('username'), password: form.get('password') },
-      }));
+      });
+      signIn(session);
+      toast.success(`Hola, ${session.user.username}`);
     } catch (err) {
       setError((err as Error).message);
       setPending(false);

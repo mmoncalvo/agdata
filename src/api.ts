@@ -1,5 +1,6 @@
 // Cliente de la API. Desarma { success, data } y lanza ApiError con el mensaje para el usuario.
 import type { ApiResponse } from '@shared/types';
+import { toast } from '@/lib/toast';
 
 const TOKEN_KEY = 'agdata.token';
 
@@ -44,6 +45,7 @@ async function send(path: string, { method = 'GET', body }: { method?: string; b
       body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
+    if (method !== 'GET') toast.error('No pudimos conectarnos', { description: 'Revisá tu conexión e intentá de nuevo.' });
     throw new ApiError(0, 'No pudimos conectarnos. Revisá tu conexión e intentá de nuevo.');
   }
 }
@@ -57,12 +59,18 @@ export async function apiBlob(path: string): Promise<Blob> {
 
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   const token = getToken();
+  const isMutation = (options.method ?? 'GET') !== 'GET';
   const res = await send(path, options);
   const json = (await res.json().catch(() => null)) as ApiResponse<T> | null;
-  if (!json) throw new ApiError(res.status, 'Algo salió mal. Intentá de nuevo.');
+  if (!json) {
+    if (isMutation) toast.error('Algo salió mal', { description: 'Intentá de nuevo.' });
+    throw new ApiError(res.status, 'Algo salió mal. Intentá de nuevo.');
+  }
   if (!json.success) {
     // Si mientras tanto se inició otra sesión, este 401 es de la anterior.
     if (res.status === 401 && token && token === getToken()) onUnauthorized?.();
+    // Los errores de validación (con campos) se muestran inline en el formulario, no como toast.
+    if (isMutation && res.status !== 401 && !json.fields) toast.error(json.error);
     throw new ApiError(res.status, json.error, json.fields);
   }
   return json.data;

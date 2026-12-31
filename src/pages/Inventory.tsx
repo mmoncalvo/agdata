@@ -13,6 +13,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
+import { toast } from '@/lib/toast';
 
 /** Inventario de insumos y repuestos: listado, alta, edición y borrado, y movimientos de stock. */
 export default function Inventory() {
@@ -72,9 +73,9 @@ export default function Inventory() {
       {!!items?.length && <InventoryTable items={items} onSelect={setSelectedId} onMove={setMovingId} onEdit={canManage ? setEditing : undefined} onDelete={canManage ? setDeletingId : undefined} />}
 
       <ItemSheet item={find(selectedId)} onClose={() => setSelectedId(null)} onMove={setMovingId} onEdit={canManage ? setEditing : undefined} onDelete={canManage ? setDeletingId : undefined} />
-      <MovementDialog item={find(movingId)} onClose={() => setMovingId(null)} onSaved={onSaved} />
-      <ItemDialog target={editing === 'new' ? 'new' : (find(editing) ?? null)} items={items ?? []} onClose={() => setEditing(null)} onSaved={onSaved} />
-      <DeleteItemDialog item={find(deletingId)} onClose={() => setDeletingId(null)} onDeleted={onDeleted} />
+      <MovementDialog item={find(movingId)} onClose={() => setMovingId(null)} onSaved={(saved) => { onSaved(saved); toast.success('Movimiento registrado', { description: saved.name }); }} />
+      <ItemDialog target={editing === 'new' ? 'new' : (find(editing) ?? null)} items={items ?? []} onClose={() => setEditing(null)} onSaved={(saved) => { onSaved(saved); toast.success(items?.some((item) => item.id === saved.id) ? 'Ítem actualizado' : 'Ítem creado', { description: saved.name }); }} />
+      <DeleteItemDialog item={find(deletingId)} onClose={() => setDeletingId(null)} onDeleted={(id) => { toast.success('Ítem eliminado', { description: items?.find((item) => item.id === id)?.name }); onDeleted(id); }} />
     </div>
   );
 }

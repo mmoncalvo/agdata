@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SmartwayLive } from '@shared/types';
+import type { Fault, SmartwayLive } from '@shared/types';
 import { api } from '@/api';
+import { toast } from '@/lib/toast';
 
 export type LiveStatus = 'connecting' | 'live' | 'reconnecting';
 
@@ -20,6 +21,16 @@ function changedVehicles(previous: SmartwayLive | null, next: SmartwayLive): Rea
   return new Set(next.vehicles.data.vehicles.filter((vehicle) => known.get(vehicle.id) !== JSON.stringify(vehicle)).map(({ id }) => id));
 }
 
+/** Fallas activas que no estaban en la foto anterior. */
+function newActiveFaults(previous: SmartwayLive | null, next: SmartwayLive): Fault[] {
+  const before = previous?.faults.data;
+  const after = next.faults.data;
+  if (!before || !after) return [];
+  const key = (fault: Fault) => `${fault.vehicleId}|${fault.module}|${fault.code}`;
+  const known = new Set(before.faults.filter((fault) => fault.active).map(key));
+  return after.faults.filter((fault) => fault.active && !known.has(key(fault)));
+}
+
 /** Datos de SmartWay en vivo: el servidor los envía, acá no se consulta nada cada tanto. */
 export function useSmartwayLive() {
   const [live, setLive] = useState<SmartwayLive | null>(null);
@@ -33,6 +44,11 @@ export function useSmartwayLive() {
 
   const receive = useCallback((next: SmartwayLive) => {
     const changed = changedVehicles(previous.current, next);
+    const fresh = newActiveFaults(previous.current, next);
+    if (fresh.length) {
+      const names = [...new Set(fresh.map((fault) => fault.vehicleName))].join(', ');
+      toast.warning(fresh.length === 1 ? 'Nueva falla activa' : `${fresh.length} nuevas fallas activas`, { description: names });
+    }
     previous.current = next;
     setLive(next);
     // La misma foto puede llegar dos veces (botón y envío en vivo): la segunda no trae cambios ni apaga el resaltado.
@@ -100,6 +116,7 @@ export function useSmartwayLive() {
     setRefreshError(null);
     try {
       receive(await api<SmartwayLive>('/smartway/refresh', { method: 'POST' }));
+      toast.info('Datos de SmartWay actualizados');
     } catch (err) {
       setRefreshError((err as Error).message);
     } finally {

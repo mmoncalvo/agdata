@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session, SessionUser } from '@shared/types';
 import { api, getToken, setToken, setUnauthorizedHandler } from '@/api';
+import { toast } from '@/lib/toast';
 
 interface AuthState {
   user: SessionUser | null;
@@ -37,7 +38,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Una sesión vencida cierra la sesión en la próxima petición.
   useEffect(() => {
-    setUnauthorizedHandler(signOut);
+    setUnauthorizedHandler(() => {
+      toast.error('Tu sesión venció', { description: 'Volvé a ingresar para continuar.' });
+      signOut();
+    });
     return () => setUnauthorizedHandler(null);
   }, [signOut]);
 

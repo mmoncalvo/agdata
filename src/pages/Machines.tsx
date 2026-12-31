@@ -20,6 +20,7 @@ import { useSmartwayLive } from '@/hooks/use-smartway-live';
 import { useFetch } from '@/hooks/useFetch';
 import { formatDate } from '@/lib/format';
 import { toMachineFaults, toMachineRows } from '@/lib/machine-rows';
+import { toast } from '@/lib/toast';
 
 /** Máquinas de la empresa: alta, edición y borrado, con los datos en vivo de las que tienen un vehículo en SmartWay. */
 export default function Machines() {
@@ -53,11 +54,13 @@ export default function Machines() {
   const find = (id: number | null) => machines?.find((machine) => machine.id === id);
 
   const onSaved = (saved: Machine) => {
+    toast.success(machines?.some(({ id }) => id === saved.id) ? 'Máquina actualizada' : 'Máquina creada', { description: saved.name });
     setData((current) => [...(current ?? []).filter(({ id }) => id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })));
     // Cambiar el vehículo de una máquina también cambia otra.
     reload();
   };
   const onDeleted = (id: number) => {
+    toast.success('Máquina eliminada', { description: machines?.find((machine) => machine.id === id)?.name });
     setData((current) => current && current.filter((machine) => machine.id !== id));
     if (id === selectedId) select(null);
   };

@@ -11,6 +11,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { useFetch } from '@/hooks/useFetch';
+import { toast } from '@/lib/toast';
 
 /** Gestión de cuentas: alta, edición y borrado. Solo un administrador. */
 export default function Users() {
@@ -21,13 +22,18 @@ export default function Users() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const find = (id: string | null) => users?.find((item) => item.id === id);
 
-  const onSaved = (saved: SessionUser) =>
+  const onSaved = (saved: SessionUser) => {
+    toast.success(users?.some((item) => item.id === saved.id) ? 'Usuario actualizado' : 'Usuario creado', { description: saved.username });
     setData((current) => {
       const others = (current ?? []).filter((item) => item.id !== saved.id);
       return [...others, saved].sort((a, b) => a.username.localeCompare(b.username, 'es', { numeric: true }));
     });
+  };
 
-  const onDeleted = (id: string) => setData((current) => current && current.filter((item) => item.id !== id));
+  const onDeleted = (id: string) => {
+    toast.success('Usuario eliminado', { description: users?.find((item) => item.id === id)?.username });
+    setData((current) => current && current.filter((item) => item.id !== id));
+  };
 
   if (!canManage) {
     return (
