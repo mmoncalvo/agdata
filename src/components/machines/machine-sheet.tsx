@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { consumptionByItem, unitFor, type MachineMovement } from '@shared/inventory';
 import { machineTypeLabel } from '@shared/machines';
 import { formatQuantity } from '@/components/inventory/quantity';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -107,34 +108,40 @@ function Consumption({ machineId }: { machineId: number }) {
           </TableBody>
         </Table>
       </section>
-      <section className="space-y-2">
-        <h3 className="text-sm font-medium">Historial</h3>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Ítem</TableHead>
-              <TableHead className="text-right">Cantidad</TableHead>
-              <TableHead>Usuario</TableHead>
-              <TableHead>Detalle</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.map((movement) => (
-              <TableRow key={movement.id}>
-                <TableCell className="text-muted-foreground">{formatDate(movement.createdAt)}</TableCell>
-                <TableCell className="min-w-32 whitespace-normal">{movement.item.name}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {movement.type === 'in' && <span className="text-muted-foreground">Devolvió </span>}
-                  {formatQuantity(movement.quantity)} {unitFor(movement.quantity, movement.item.unit)}
-                </TableCell>
-                <TableCell className="font-medium">{movement.username}</TableCell>
-                <TableCell className="min-w-32 whitespace-normal">{movement.note || '—'}</TableCell>
+      <Collapsible defaultOpen={false} className="space-y-2">
+        <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-md text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring">
+          <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-open:rotate-180" aria-hidden />
+          Historial
+          <span className="font-normal text-muted-foreground">({data.length})</span>
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead>Ítem</TableHead>
+                <TableHead className="text-right">Cantidad</TableHead>
+                <TableHead>Usuario</TableHead>
+                <TableHead>Detalle</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </section>
+            </TableHeader>
+            <TableBody>
+              {data.map((movement) => (
+                <TableRow key={movement.id}>
+                  <TableCell className="text-muted-foreground">{formatDate(movement.createdAt)}</TableCell>
+                  <TableCell className="min-w-32 whitespace-normal">{movement.item.name}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {movement.type === 'in' && <span className="text-muted-foreground">Devolvió </span>}
+                    {formatQuantity(movement.quantity)} {unitFor(movement.quantity, movement.item.unit)}
+                  </TableCell>
+                  <TableCell className="font-medium">{movement.username}</TableCell>
+                  <TableCell className="min-w-32 whitespace-normal">{movement.note || '—'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CollapsiblePanel>
+      </Collapsible>
     </div>
   );
 }
